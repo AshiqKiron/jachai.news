@@ -24,6 +24,7 @@ supabase db push
 Open **SQL → New query** in the dashboard and run the contents of:
 
 - `supabase/migrations/20251112190000_user_story_activity.sql` (if not already applied)
+- `supabase/migrations/20251201120000_lock_news_tables_postgrest.sql` (after news tables exist — locks PostgREST off `articles`, `clusters`, etc.)
 - Any earlier files from `supabase/migrations/` that this project has never run
 
 ## 2. Frontend env

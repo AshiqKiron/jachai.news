@@ -40,6 +40,9 @@ npx supabase db push
 | 2 | `20250302000000_security_rls_hardening.sql` |
 | 3 | `20251112031500_subscription_plan_day_pass.sql` |
 | 4 | `20251112190000_user_story_activity.sql` |
+| 5 | `20251201120000_lock_news_tables_postgrest.sql` (after news tables exist — step 4 in **Step 4** below — or run `db push` again after the API has started once) |
+
+**Security:** User tables use RLS policies. News/ops tables need migration **5** so the public anon key cannot query `articles`, `clusters`, `app_settings`, etc. through PostgREST — only the FastAPI pooler connection.
 
 ---
 

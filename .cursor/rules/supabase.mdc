@@ -16,6 +16,7 @@ khatinews.com uses **one Supabase Postgres** for **auth**, **Pro**, user activit
   - `20250302000000_security_rls_hardening.sql` — `saved_dossiers`, `custom_alerts`, explicit deny INSERT/UPDATE/DELETE on billing tables for anon/authenticated
   - `20251112031500_subscription_plan_day_pass.sql` — adds `subscription_plan` value **`day`** (24-hour Pro pass; checkout still service-role)
   - `20251112190000_user_story_activity.sql` — `story_follows`, `story_read_events`, `article_click_events` (synced from PWA when signed in)
+  - `20251201120000_lock_news_tables_postgrest.sql` — RLS + revoke on news/ops tables (`articles`, `clusters`, …) so anon key cannot read/write via PostgREST (FastAPI pooler only)
 - **Hosted project**: [dashboard](https://supabase.com/dashboard/project/xbadshfnetqzpvdavaef) — project ref `xbadshfnetqzpvdavaef` (`supabase link --project-ref xbadshfnetqzpvdavaef`)
 - Frontend types: `frontend/src/lib/database.types.ts` — **keep in sync** when migrations change
 
@@ -70,5 +71,5 @@ npx supabase gen types typescript --local > frontend/src/lib/database.types.ts
 
 - One logical change per migration file; timestamp prefix `YYYYMMDDHHMMSS_name.sql`
 - Prefer explicit RLS policies and comments on tables intended for service-role writes
-- **News tables** (`articles`, `clusters`, …) are created by the FastAPI app on the **same** Supabase database via `backend/migrations/*.sql` (not duplicated in `supabase/migrations/`)
+- **News tables** (`articles`, `clusters`, …) are created by the FastAPI app on the **same** Supabase database via `backend/migrations/*.sql` (not duplicated in `supabase/migrations/`). After they exist, apply `20251201120000_lock_news_tables_postgrest.sql` (or re-run `supabase db push`) so they are **not** exposed to the browser anon key
 - Do not commit service role keys, database passwords, or PayEurasia API secrets
