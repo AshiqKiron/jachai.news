@@ -4,6 +4,15 @@ You are working on **khatinews.com**, a Bangladesh-focused news intelligence pro
 
 **Detailed rules** live in `.cursor/rules/` (`khatinews.mdc` always applies; `backend.mdc` / `frontend.mdc` / `supabase.mdc` / **`chrome-extension.mdc`** when editing those trees). Maintainer guide: `docs/CURSOR_RULES.md`.
 
+## Out of scope (agents)
+
+Unless the user **explicitly** asks for off-repo help in this chat and says it is not khatinews work:
+
+- **RedirHub** (redirhub.com, WordPress redirect plugin, growth tests, marketing assignments) — not this repo; do not merge RedirHub context into khatinews tasks or change this codebase for RedirHub.
+- **Voice / video chat tangents** — especially **free AI video generators** (Synthesia, HeyGen, Fliki, Runway, Kling, Cursor **GenerateVideo**, etc.). Do not web-search, rank tools, or write long guides. Default to khatinews.com product and code.
+
+Ignore carry-over from other threads or calls about the above unless the user repeats the request here.
+
 ## Architecture
 
 - `backend/` — Python 3.11+, FastAPI, async SQLAlchemy, PostgreSQL (+ **pgvector** / FTS for verified claims), optional **Redis** + **Celery** (ingest + verification queues), RSS ingestion (`app/services/rss_ingestion.py`: **`feed_urls_for_source`** pulls primary + seed **`additional_feed_urls`**; `rss_parser.fetch_feed_items` follows redirects with a browser User-Agent; clusters match on title overlap or **`story_match.py`** across Bangla and English, then prefer a Bangla cluster title; each distinct article headline is stored on **`article_titles`** for later features), Groq/Gemini via `app/services/ai_client.py`; one outlet per row in `app/data/bd_sources_seed.py` (names mirrored by `frontend/src/lib/seed-source-names.ts`); `POST /api/v1/ingest` + `npm run ingest:backend`

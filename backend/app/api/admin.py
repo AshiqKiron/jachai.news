@@ -13,7 +13,7 @@ from app.schemas.admin import (
 )
 from app.schemas.ingest import IngestResponse
 from app.services.admin_stats import get_admin_overview
-from app.services.admin_sources import create_admin_source, remove_admin_source, update_admin_source
+from app.services.admin_sources import create_admin_source, list_admin_sources, remove_admin_source, update_admin_source
 from app.services.feed_file_import import import_feed_file_for_source
 from app.services.rss_ingestion import IngestResult, run_rss_ingest_for_source
 from app.models.source import Source
@@ -86,6 +86,15 @@ async def admin_update_ingest_schedule(
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
     await db.commit()
     return await _ingest_schedule_response(db)
+
+
+@router.get("/sources", response_model=list[AdminSourceStat])
+async def admin_list_sources(
+    db: AsyncSession = Depends(get_db),
+    x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"),
+) -> list[AdminSourceStat]:
+    _require_admin_key(x_admin_key)
+    return await list_admin_sources(db)
 
 
 @router.post("/sources", response_model=AdminSourceStat, status_code=status.HTTP_201_CREATED)

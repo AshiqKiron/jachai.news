@@ -19,6 +19,36 @@ from app.services.source_ingest_mode import (
 _SEED_NAMES = {row["name"] for row in BD_SOURCE_SEED}
 
 
+async def list_admin_sources(session: AsyncSession) -> list[AdminSourceStat]:
+    """All outlets in the DB (seed + custom, active + disabled) for the admin UI."""
+    source_rows = await session.execute(
+        select(
+            Source.id,
+            Source.name,
+            Source.feed_url,
+            Source.bias_score,
+            Source.disabled,
+            Source.ingest_mode,
+            func.count(Article.id).label("article_count"),
+        )
+        .outerjoin(Article, Article.source_id == Source.id)
+        .group_by(Source.id)
+        .order_by(Source.name)
+    )
+    return [
+        AdminSourceStat(
+            source_id=row.id,
+            name=row.name,
+            feed_url=row.feed_url,
+            bias_score=row.bias_score,
+            article_count=row.article_count or 0,
+            disabled=row.disabled,
+            ingest_mode=row.ingest_mode if row.ingest_mode in (INGEST_MODE_RSS, INGEST_MODE_FILE) else INGEST_MODE_RSS,
+        )
+        for row in source_rows
+    ]
+
+
 def _validate_feed_url(feed_url: str) -> str:
     parsed = urlparse(feed_url.strip())
     if parsed.scheme not in ("http", "https") or not parsed.netloc:

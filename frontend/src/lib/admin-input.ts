@@ -79,7 +79,7 @@ export function feedUrlDraftForSource(source: AdminSourceStat): string {
   if (fileMode && isPlaceholderFeedUrl(source.feed_url)) {
     return "";
   }
-  return source.feed_url;
+  return source.feed_url ?? "";
 }
 
 function validateNameAndBias(name: string, biasScoreRaw: string): AdminInputValidation {

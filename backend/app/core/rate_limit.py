@@ -13,6 +13,7 @@ from app.core.config import settings
 RateLimitTier = Literal["anon", "auth", "pro"]
 
 _redis_client = None
+_redis_marked_unreachable = False
 _memory_buckets: dict[str, tuple[int, float]] = {}
 _pro_cache: dict[str, tuple[bool, float]] = {}
 _PRO_CACHE_TTL_SECONDS = 120.0
@@ -32,9 +33,37 @@ def _client_ip(forwarded_for: str | None, direct_host: str | None) -> str:
     return direct_host or "unknown"
 
 
+def redis_unreachable(exc: BaseException) -> bool:
+    """True when Redis is configured but the broker cannot be reached."""
+    try:
+        from redis.exceptions import RedisError
+    except ImportError:
+        RedisError = ()  # type: ignore[misc, assignment]
+
+    if isinstance(exc, (ConnectionError, OSError, RedisError)):
+        return True
+    if type(exc).__name__ == "OperationalError":
+        return True
+    cause = getattr(exc, "__cause__", None)
+    if cause is not None and cause is not exc:
+        return redis_unreachable(cause)
+    return False
+
+
+async def _reset_redis_client() -> None:
+    global _redis_client, _redis_marked_unreachable
+    _redis_marked_unreachable = True
+    if _redis_client is not None:
+        try:
+            await _redis_client.aclose()
+        except Exception:
+            pass
+        _redis_client = None
+
+
 async def _get_redis():
     global _redis_client
-    if not settings.redis_url:
+    if not settings.redis_url or _redis_marked_unreachable:
         return None
     if _redis_client is None:
         from redis.asyncio import Redis
@@ -74,10 +103,16 @@ async def _redis_incr(key: str, window_seconds: int, limit: int) -> RateLimitRes
     now = int(time.time())
     window_start = now - (now % window_seconds)
     redis_key = f"rl:{key}:{window_start}"
-    async with redis.pipeline(transaction=True) as pipe:
-        pipe.incr(redis_key)
-        pipe.expire(redis_key, window_seconds + 1)
-        results = await pipe.execute()
+    try:
+        async with redis.pipeline(transaction=True) as pipe:
+            pipe.incr(redis_key)
+            pipe.expire(redis_key, window_seconds + 1)
+            results = await pipe.execute()
+    except Exception as exc:
+        if redis_unreachable(exc):
+            await _reset_redis_client()
+            return await _memory_incr(key, window_seconds, limit)
+        raise
     count = int(results[0])
     allowed = count <= limit
     remaining = max(0, limit - count)
@@ -215,7 +250,8 @@ async def check_rate_limit(
 
 
 async def close_rate_limit_redis() -> None:
-    global _redis_client
+    global _redis_client, _redis_marked_unreachable
     if _redis_client is not None:
         await _redis_client.aclose()
         _redis_client = None
+    _redis_marked_unreachable = False

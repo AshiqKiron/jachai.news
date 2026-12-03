@@ -1,7 +1,17 @@
 import { NextResponse } from "next/server";
 
-import { createAdminSource } from "@/lib/admin-api";
+import { createAdminSource, fetchAdminSources } from "@/lib/admin-api";
 import { requireAdminRouteAuthorized } from "@/lib/admin-route-auth";
+
+export async function GET() {
+  const unauthorized = await requireAdminRouteAuthorized();
+  if (unauthorized) return unauthorized;
+
+  const sources = await fetchAdminSources();
+  return NextResponse.json(sources, {
+    headers: { "Cache-Control": "private, no-store" },
+  });
+}
 
 export async function POST(request: Request) {
   const unauthorized = await requireAdminRouteAuthorized();

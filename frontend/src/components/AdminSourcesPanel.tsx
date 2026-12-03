@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
   ADMIN_INGEST_CLIENT_TIMEOUT_MS,
+  ADMIN_SOURCES_CLIENT_TIMEOUT_MS,
   deleteAdminRoute,
+  getAdminRoute,
   patchAdminRoute,
   postAdminFormRoute,
   postAdminRoute,
@@ -29,7 +31,10 @@ function notifyFeedsChanged(onFeedsChanged?: () => void) {
   onFeedsChanged?.();
 }
 
-export function AdminSourcesPanel({ sources, onFeedsChanged }: Props) {
+export function AdminSourcesPanel({ sources: sourcesFromOverview, onFeedsChanged }: Props) {
+  const [sources, setSources] = useState<AdminSourceStat[]>(sourcesFromOverview);
+  const [sourcesLoading, setSourcesLoading] = useState(sourcesFromOverview.length === 0);
+  const [sourcesLoadError, setSourcesLoadError] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [feedUrl, setFeedUrl] = useState("");
   const [biasScore, setBiasScore] = useState("");
@@ -43,6 +48,40 @@ export function AdminSourcesPanel({ sources, onFeedsChanged }: Props) {
   const [urlDrafts, setUrlDrafts] = useState<Record<number, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+
+  const loadSources = useCallback(async () => {
+    setSourcesLoading(true);
+    setSourcesLoadError(null);
+    try {
+      const rows = await getAdminRoute<AdminSourceStat[]>(
+        "/api/admin/sources",
+        ADMIN_SOURCES_CLIENT_TIMEOUT_MS,
+      );
+      setSources(rows);
+    } catch (err) {
+      setSourcesLoadError(err instanceof Error ? err.message : "Could not load saved feeds.");
+    } finally {
+      setSourcesLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadSources();
+  }, [loadSources]);
+
+  useEffect(() => {
+    function onRefresh() {
+      void loadSources();
+    }
+    window.addEventListener("shorup:admin-refresh", onRefresh);
+    return () => window.removeEventListener("shorup:admin-refresh", onRefresh);
+  }, [loadSources]);
+
+  useEffect(() => {
+    if (sourcesFromOverview.length > sources.length) {
+      setSources(sourcesFromOverview);
+    }
+  }, [sourcesFromOverview, sources.length]);
 
   const activeSources = useMemo(
     () => sources.filter((source) => !source.disabled),
@@ -271,6 +310,7 @@ export function AdminSourcesPanel({ sources, onFeedsChanged }: Props) {
             <label className="block text-sm sm:col-span-2">
               <span className="text-zinc-500">RSS feed URL</span>
               <input
+                key="add-source-feed-url"
                 type="url"
                 required
                 value={feedUrl}
@@ -283,6 +323,7 @@ export function AdminSourcesPanel({ sources, onFeedsChanged }: Props) {
             <label className="block text-sm sm:col-span-2">
               <span className="text-zinc-500">Feed file (.json, .rss, .xml)</span>
               <input
+                key="add-source-feed-file"
                 type="file"
                 required
                 accept={ACCEPT_FEED_UPLOAD}
@@ -317,9 +358,25 @@ export function AdminSourcesPanel({ sources, onFeedsChanged }: Props) {
       </div>
 
       <div>
-        <h2 className="mb-3 text-sm font-medium uppercase tracking-widest text-zinc-500">
-          Active feeds ({activeSources.length})
-        </h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-medium uppercase tracking-widest text-zinc-500">
+            Active feeds ({activeSources.length})
+          </h2>
+          {sourcesLoading ? (
+            <span className="text-xs text-zinc-500">Loading saved feeds…</span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void loadSources()}
+              className="text-xs text-zinc-400 hover:text-zinc-200"
+            >
+              Refresh list
+            </button>
+          )}
+        </div>
+        {sourcesLoadError ? (
+          <p className="mb-3 text-sm text-amber-300">{sourcesLoadError}</p>
+        ) : null}
         <div className="overflow-x-auto rounded-xl border border-zinc-800">
           <table className="min-w-full text-left text-sm">
             <thead className="bg-ink-900/80 text-zinc-500">
@@ -341,7 +398,8 @@ export function AdminSourcesPanel({ sources, onFeedsChanged }: Props) {
                 </tr>
               ) : (
                 activeSources.map((source) => {
-                  const draft = urlDrafts[source.source_id] ?? feedUrlDraftForSource(source);
+                  const draft =
+                    urlDrafts[source.source_id] ?? feedUrlDraftForSource(source) ?? "";
                   const urlDirty = draft.trim() !== feedUrlDraftForSource(source);
                   const rowBusy =
                     removingId === source.source_id ||

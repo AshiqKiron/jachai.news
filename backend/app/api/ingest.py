@@ -2,6 +2,7 @@ from fastapi import APIRouter, Header, HTTPException, status
 from fastapi.responses import JSONResponse
 
 from app.core.config import settings
+from app.core.rate_limit import redis_unreachable
 from app.core.database import SessionLocal
 from app.schemas.ingest import IngestAcceptedResponse, IngestJobStatusResponse, IngestResponse
 from app.services.ingest_queue import enqueue_rss_ingest, get_ingest_job_status
@@ -36,9 +37,14 @@ async def trigger_rss_ingest(
     _check_ingest_key(x_ingest_key)
 
     if settings.ingest_uses_queue:
-        task = enqueue_rss_ingest()
-        body = IngestAcceptedResponse(job_id=task.id)
-        return JSONResponse(status_code=status.HTTP_202_ACCEPTED, content=body.model_dump())
+        try:
+            task = enqueue_rss_ingest()
+        except Exception as exc:
+            if not redis_unreachable(exc):
+                raise
+        else:
+            body = IngestAcceptedResponse(job_id=task.id)
+            return JSONResponse(status_code=status.HTTP_202_ACCEPTED, content=body.model_dump())
 
     try:
         async with SessionLocal() as db:

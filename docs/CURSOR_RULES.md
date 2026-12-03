@@ -25,6 +25,17 @@ The always-on file is **`khatinews.mdc`**. Earlier names were **`shorup-news.mdc
 - Rule content may exceed the generic “short rule” guidance — this repo intentionally keeps detailed inventories in `frontend.mdc` / `backend.mdc`; still avoid duplicating the same API list in both `.cursorrules` and an `.mdc` file.
 - When adding **`frontend/src/lib/*.ts`** helpers or **`app/api/me/*`** (or similar session routes), list them in **`frontend.mdc`** and add a row below if the feature is product-facing.
 
+### Out-of-scope session topics (do not mix into khatinews work)
+
+Keep the same boundaries in **`.cursorrules`** and **`khatinews.mdc`** (`## Out of scope (agents)`):
+
+| Topic | Agent behavior |
+|------|----------------|
+| **RedirHub** (redirhub.com, WordPress plugin, redirect SaaS, unrelated assignments) | Not this repository. Do not apply RedirHub transcripts or call context to khatinews unless the user repeats an explicit off-repo request in the current chat. |
+| **Free AI video / voice-chat digressions** (third-party video SaaS, short **GenerateVideo** clips, tool roundups) | Not khatinews product work. No web research or long comparisons unless the user clearly wants general advice **and** states it is off-repo. Default to this codebase. |
+
+Voice and video sessions can reuse the same Cursor project folder; rules exist so agents **ignore stale carry-over** from those side topics unless the user asks again in text.
+
 ## Product areas → where to document
 
 | Area | Update these |
@@ -118,4 +129,5 @@ When you ship a feature, touch the layers that describe it:
 - [ ] Story share/OG or detail chrome changes reflected in `frontend.mdc`, `story-share.ts` row here, and `.env.example` when new public env vars are added
 - [ ] Product terms (blindspot, Pro gates, verification) match `khatinews.mdc` vocabulary
 - [ ] Root `.cursorrules` still points at `.cursor/rules/` and does not contradict the `.mdc` files
+- [ ] **Out of scope** blocks in `.cursorrules` and `khatinews.mdc` stay aligned (RedirHub; free AI video / voice-chat tangents)
 - [ ] No secrets, DSNs, or production keys in any rule file

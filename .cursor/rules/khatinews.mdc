@@ -7,6 +7,15 @@ alwaysApply: true
 
 **Ground News for Bangladesh** — installable PWA that clusters the same story across Prothom Alo, The Daily Star, Dhaka Tribune, BBC Bangla, and the other outlets in `bd_sources_seed.py`. Compare framing, perspective lean, blindspots, rumor flags, and **verify claims** with AI-assisted fact-checking. UI copy is **English + Bangla** where product-facing.
 
+## Out of scope (agents)
+
+Unless the user **explicitly** asks for off-repo help in this chat and says it is not khatinews work:
+
+- **RedirHub** (redirhub.com, WordPress redirect plugin, growth tests, marketing assignments) — not this repo; do not merge RedirHub context into khatinews tasks or change this codebase for RedirHub.
+- **Voice / video chat tangents** — especially **free AI video generators** (Synthesia, HeyGen, Fliki, Runway, Kling, Cursor **GenerateVideo**, etc.). Do not web-search, rank tools, or write long guides. Default to khatinews.com product and code.
+
+Ignore carry-over from other threads or calls about the above unless the user repeats the request here.
+
 ## Repo layout
 
 | Path | Stack |

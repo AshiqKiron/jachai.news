@@ -11,6 +11,9 @@ import type { AdminIngestSchedule, AdminSourceStat, IngestResponse } from "@/lib
 const API_BASE = SERVER_API_BASE;
 const ADMIN_OVERVIEW_REVALIDATE_SEC = 15;
 const ADMIN_HEALTH_TIMEOUT_MS = 500;
+/** Overview embeds every source row — allow slower DB reads than public listings. */
+const ADMIN_OVERVIEW_TIMEOUT_MS = 20_000;
+export const ADMIN_SOURCES_LIST_TIMEOUT_MS = 20_000;
 
 function adminHeaders(): HeadersInit {
   const headers: HeadersInit = { Accept: "application/json" };
@@ -41,23 +44,22 @@ export type AdminOverview = {
   ingest_schedule: AdminIngestSchedule;
 };
 
-async function fetchAdminOverviewUncached(): Promise<AdminOverview | null> {
+export async function fetchAdminOverview(): Promise<AdminOverview | null> {
   const result = await fetchJsonSafe<AdminOverview>(`${API_BASE}/admin/overview`, {
     headers: adminHeaders(),
-    next: { revalidate: ADMIN_OVERVIEW_REVALIDATE_SEC },
-    timeoutMs: API_LISTING_TIMEOUT_MS,
+    cache: "no-store",
+    timeoutMs: ADMIN_OVERVIEW_TIMEOUT_MS,
   });
   return result.ok ? result.data : null;
 }
 
-const getAdminOverviewCached = unstable_cache(
-  fetchAdminOverviewUncached,
-  ["admin-overview"],
-  { revalidate: ADMIN_OVERVIEW_REVALIDATE_SEC },
-);
-
-export async function fetchAdminOverview(): Promise<AdminOverview | null> {
-  return getAdminOverviewCached();
+export async function fetchAdminSources(): Promise<AdminSourceStat[]> {
+  const result = await fetchJsonSafe<AdminSourceStat[]>(`${API_BASE}/admin/sources`, {
+    headers: adminHeaders(),
+    cache: "no-store",
+    timeoutMs: ADMIN_SOURCES_LIST_TIMEOUT_MS,
+  });
+  return result.ok ? result.data : [];
 }
 
 function ingestHeaders(): HeadersInit {

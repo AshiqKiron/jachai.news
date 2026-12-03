@@ -7,6 +7,8 @@ import { API_WRITE_TIMEOUT_MS, fetchJsonSafe } from "@/lib/api-resilience";
 
 /** Server may poll Celery ingest jobs for up to ~15 minutes. */
 export const ADMIN_INGEST_CLIENT_TIMEOUT_MS = 16 * 60 * 1000;
+/** Full source catalog (seed + custom) can be slow on hosted Postgres. */
+export const ADMIN_SOURCES_CLIENT_TIMEOUT_MS = 20_000;
 
 function requestErrorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
@@ -39,8 +41,11 @@ export async function deleteAdminRoute(path: string): Promise<void> {
   }
 }
 
-export async function getAdminRoute<T>(path: string): Promise<T> {
-  const result = await fetchJsonSafe<T>(path, { method: "GET" });
+export async function getAdminRoute<T>(
+  path: string,
+  timeoutMs: number = ADMIN_SOURCES_CLIENT_TIMEOUT_MS,
+): Promise<T> {
+  const result = await fetchJsonSafe<T>(path, { method: "GET", timeoutMs });
   if (!result.ok) {
     throw new Error(requestErrorMessage(result.error, "Request failed."));
   }
