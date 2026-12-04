@@ -23,8 +23,11 @@ export const FREE_TIER_TAGLINE =
 export const PRO_TIER_TAGLINE =
   "Follow the stories you care about and catch when coverage shifts." as const;
 
-/** Home feed cluster count (curated slice; full archive on /browse for all users). */
-export const HOME_TOP_STORIES_LIMIT = 24;
+/** Stories or articles requested per page on home and browse. */
+export const FEED_PAGE_SIZE = 50;
+
+/** Home feed first page. Load more requests the next page of the same size. */
+export const HOME_TOP_STORIES_LIMIT = FEED_PAGE_SIZE;
 
 /** Features that require an active Pro subscription (checkout not wired yet). */
 export const PRO_ONLY_FEATURE_IDS = [

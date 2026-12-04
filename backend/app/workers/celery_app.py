@@ -7,6 +7,13 @@ celery_app = Celery(
     broker=settings.redis_url or "redis://localhost:6379/0",
     backend=settings.redis_url or "redis://localhost:6379/0",
 )
+# Fail fast when Redis is down so POST /ingest can fall back to an inline pull.
+celery_app.conf.broker_connection_retry_on_startup = False
+celery_app.conf.broker_connection_max_retries = 0
+celery_app.conf.broker_transport_options = {
+    "socket_connect_timeout": 2,
+    "socket_timeout": 2,
+}
 celery_app.conf.task_routes = {
     "app.workers.verification_tasks.*": {"queue": "verification"},
     "app.workers.ingest_tasks.*": {"queue": "ingest"},

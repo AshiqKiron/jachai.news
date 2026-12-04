@@ -13,7 +13,7 @@ How to ship new features to **khatinews.com** without breaking the site. Use thi
 
 Reads are designed to **degrade** (demo stories, `ApiDegradedBanner`) when the news API is unreachable. **Writes** (verify submit, admin, ingest) must surface real errors — do not rely on demo fallback for those paths.
 
-Local stack reference: `docker-compose.yml` (`npm run stack:up` / `stack:down`).
+Local stack reference: `docker/docker-compose.yml` (`npm run stack:up` / `stack:down`).
 
 ## Release flow (target)
 
@@ -92,7 +92,7 @@ Rotate `ADMIN_API_KEY` / `INGEST_API_KEY` on **frontend and backend together**.
 
 Suggested minimum pipeline:
 
-1. **On PR**: `npm run lint:frontend`, `npm run build:frontend`, optional `docker build ./backend`.
+1. **On PR**: `npm run lint:frontend`, `npm run build:frontend`, optional `docker build -f docker/Dockerfile .`.
 2. **On merge to `main`**: deploy staging → automated or manual smoke → promote prod (API/workers, then frontend).
 
 Document chosen hosts (e.g. Vercel + Fly/Railway) and secrets in your team runbook when decided; keep credentials out of git.

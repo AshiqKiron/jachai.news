@@ -2,7 +2,21 @@ import type { Story } from "@/lib/demo-data";
 import type { CoverageSpectrumMode } from "@/lib/perspectives";
 
 /** Home feed topic filter ids (distinct from subscription matrix "category" rows). */
-export type StoryTopicId = "all" | "news" | "economy" | "politics" | "environment" | "sports";
+export type StoryTopicId =
+  | "all"
+  | "news"
+  | "economy"
+  | "politics"
+  | "environment"
+  | "sports"
+  | "world"
+  | "crime"
+  | "education"
+  | "technology"
+  | "entertainment"
+  | "health"
+  | "energy"
+  | "opinion";
 
 const STORY_TOPIC_IDS: StoryTopicId[] = [
   "all",
@@ -11,6 +25,14 @@ const STORY_TOPIC_IDS: StoryTopicId[] = [
   "politics",
   "environment",
   "sports",
+  "world",
+  "crime",
+  "education",
+  "technology",
+  "entertainment",
+  "health",
+  "energy",
+  "opinion",
 ];
 
 export function parseStoryTopicId(value: string | null | undefined): StoryTopicId | null {
@@ -59,6 +81,54 @@ export const HOME_STORY_TOPICS: StoryTopic[] = [
     labelEn: "Sports",
     labelBn: "খেলা",
     categoryKeys: ["Sports"],
+  },
+  {
+    id: "world",
+    labelEn: "World",
+    labelBn: "আন্তর্জাতিক",
+    categoryKeys: ["World", "International", "Foreign Affairs"],
+  },
+  {
+    id: "crime",
+    labelEn: "Crime",
+    labelBn: "অপরাধ",
+    categoryKeys: ["Crime", "Court", "Law"],
+  },
+  {
+    id: "education",
+    labelEn: "Education",
+    labelBn: "শিক্ষা",
+    categoryKeys: ["Education", "Campus"],
+  },
+  {
+    id: "technology",
+    labelEn: "Technology",
+    labelBn: "প্রযুক্তি",
+    categoryKeys: ["Technology", "Tech", "Science"],
+  },
+  {
+    id: "entertainment",
+    labelEn: "Entertainment",
+    labelBn: "বিনোদন",
+    categoryKeys: ["Entertainment", "Showtime"],
+  },
+  {
+    id: "health",
+    labelEn: "Health",
+    labelBn: "স্বাস্থ্য",
+    categoryKeys: ["Health"],
+  },
+  {
+    id: "energy",
+    labelEn: "Energy",
+    labelBn: "জ্বালানি",
+    categoryKeys: ["Energy"],
+  },
+  {
+    id: "opinion",
+    labelEn: "Opinion",
+    labelBn: "মতামত",
+    categoryKeys: ["Opinion", "Editorial"],
   },
 ];
 

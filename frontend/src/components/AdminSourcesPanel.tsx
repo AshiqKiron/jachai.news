@@ -34,10 +34,10 @@ function notifyFeedsChanged(onFeedsChanged?: () => void) {
 export function AdminSourcesPanel({ sources: sourcesFromOverview, onFeedsChanged }: Props) {
   const [sources, setSources] = useState<AdminSourceStat[]>(sourcesFromOverview);
   const [sourcesLoading, setSourcesLoading] = useState(sourcesFromOverview.length === 0);
+  const [sourcesRefreshing, setSourcesRefreshing] = useState(false);
   const [sourcesLoadError, setSourcesLoadError] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [feedUrl, setFeedUrl] = useState("");
-  const [biasScore, setBiasScore] = useState("");
   const [addMode, setAddMode] = useState<"rss" | "file">("rss");
   const [createFile, setCreateFile] = useState<File | null>(null);
   const [importingId, setImportingId] = useState<number | null>(null);
@@ -49,8 +49,13 @@ export function AdminSourcesPanel({ sources: sourcesFromOverview, onFeedsChanged
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
-  const loadSources = useCallback(async () => {
-    setSourcesLoading(true);
+  const loadSources = useCallback(async (options?: { blocking?: boolean }) => {
+    const blocking = options?.blocking ?? sources.length === 0;
+    if (blocking) {
+      setSourcesLoading(true);
+    } else {
+      setSourcesRefreshing(true);
+    }
     setSourcesLoadError(null);
     try {
       const rows = await getAdminRoute<AdminSourceStat[]>(
@@ -62,12 +67,15 @@ export function AdminSourcesPanel({ sources: sourcesFromOverview, onFeedsChanged
       setSourcesLoadError(err instanceof Error ? err.message : "Could not load saved feeds.");
     } finally {
       setSourcesLoading(false);
+      setSourcesRefreshing(false);
     }
-  }, []);
+  }, [sources.length]);
 
   useEffect(() => {
-    void loadSources();
-  }, [loadSources]);
+    void loadSources({ blocking: sourcesFromOverview.length === 0 });
+    // Only refetch when the panel mounts or overview had no embedded sources on first paint.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional mount refresh
+  }, []);
 
   useEffect(() => {
     function onRefresh() {
@@ -78,10 +86,13 @@ export function AdminSourcesPanel({ sources: sourcesFromOverview, onFeedsChanged
   }, [loadSources]);
 
   useEffect(() => {
-    if (sourcesFromOverview.length > sources.length) {
-      setSources(sourcesFromOverview);
-    }
-  }, [sourcesFromOverview, sources.length]);
+    if (sourcesFromOverview.length === 0) return;
+    setSources((prev) => {
+      if (prev.length === 0) return sourcesFromOverview;
+      if (sourcesFromOverview.length > prev.length) return sourcesFromOverview;
+      return prev;
+    });
+  }, [sourcesFromOverview]);
 
   const activeSources = useMemo(
     () => sources.filter((source) => !source.disabled),
@@ -131,9 +142,7 @@ export function AdminSourcesPanel({ sources: sourcesFromOverview, onFeedsChanged
   async function handleAdd(event: React.FormEvent) {
     event.preventDefault();
     const validation =
-      addMode === "file"
-        ? validateFileSourceInput(name, biasScore)
-        : validateRssSourceInput(name, feedUrl, biasScore);
+      addMode === "file" ? validateFileSourceInput(name) : validateRssSourceInput(name, feedUrl);
     if (!validation.ok) {
       setError(validation.message);
       return;
@@ -148,21 +157,20 @@ export function AdminSourcesPanel({ sources: sourcesFromOverview, onFeedsChanged
     setMessage(null);
     try {
       if (addMode === "file") {
-        const payload = buildFileSourcePayload(name, biasScore);
+        const payload = buildFileSourcePayload(name);
         const created = await postAdminRoute<AdminSourceStat>("/api/admin/sources", payload);
         const result = await importFeedFile(created.source_id, createFile as File);
         setMessage(
           `${payload.name}: imported ${formatFetchResult(payload.name, result)} Articles stay in the DB; set a live RSS URL later to switch from file to automatic pulls.`,
         );
       } else {
-        const payload = buildRssSourcePayload(name, feedUrl, biasScore);
+        const payload = buildRssSourcePayload(name, feedUrl);
         await postAdminRoute("/api/admin/sources", payload);
         setMessage(`Saved ${payload.name} to the ingest list (live RSS).`);
       }
 
       setName("");
       setFeedUrl("");
-      setBiasScore("");
       setCreateFile(null);
       notifyFeedsChanged(onFeedsChanged);
     } catch (err) {
@@ -221,7 +229,7 @@ export function AdminSourcesPanel({ sources: sourcesFromOverview, onFeedsChanged
 
   async function handleSaveUrl(source: AdminSourceStat) {
     const draft = (urlDrafts[source.source_id] ?? feedUrlDraftForSource(source)).trim();
-    const validation = validateRssSourceInput(source.name, draft, "");
+    const validation = validateRssSourceInput(source.name, draft);
     if (!validation.ok) {
       setError(validation.message);
       return;
@@ -332,17 +340,6 @@ export function AdminSourcesPanel({ sources: sourcesFromOverview, onFeedsChanged
               />
             </label>
           )}
-          <label className="block text-sm">
-            <span className="text-zinc-500">Bias (-1 … 1, optional)</span>
-            <input
-              type="text"
-              inputMode="decimal"
-              value={biasScore}
-              onChange={(event) => setBiasScore(event.target.value)}
-              placeholder="0"
-              className="mt-1 w-full rounded-lg border border-zinc-700 bg-ink-950 px-3 py-2 text-zinc-100"
-            />
-          </label>
           <div className="sm:col-span-2 lg:col-span-4">
             <button
               type="submit"
@@ -364,10 +361,12 @@ export function AdminSourcesPanel({ sources: sourcesFromOverview, onFeedsChanged
           </h2>
           {sourcesLoading ? (
             <span className="text-xs text-zinc-500">Loading saved feeds…</span>
+          ) : sourcesRefreshing ? (
+            <span className="text-xs text-zinc-500">Refreshing…</span>
           ) : (
             <button
               type="button"
-              onClick={() => void loadSources()}
+              onClick={() => void loadSources({ blocking: false })}
               className="text-xs text-zinc-400 hover:text-zinc-200"
             >
               Refresh list
@@ -385,14 +384,13 @@ export function AdminSourcesPanel({ sources: sourcesFromOverview, onFeedsChanged
                 <th className="px-4 py-3 font-medium">Ingest</th>
                 <th className="px-4 py-3 font-medium">RSS URL</th>
                 <th className="px-4 py-3 font-medium">Articles</th>
-                <th className="px-4 py-3 font-medium">Bias</th>
                 <th className="px-4 py-3 font-medium" />
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-800 text-zinc-200">
               {activeSources.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-6 text-center text-zinc-500">
+                  <td colSpan={5} className="px-4 py-6 text-center text-zinc-500">
                     No active RSS feeds. Save one above.
                   </td>
                 </tr>
@@ -439,9 +437,6 @@ export function AdminSourcesPanel({ sources: sourcesFromOverview, onFeedsChanged
                         />
                       </td>
                       <td className="px-4 py-3">{source.article_count}</td>
-                      <td className="px-4 py-3">
-                        {source.bias_score === null ? "—" : source.bias_score.toFixed(2)}
-                      </td>
                       <td className="px-4 py-3 text-right">
                         <div className="flex flex-wrap items-center justify-end gap-3">
                           <label className="cursor-pointer text-sm text-zinc-300 hover:text-zinc-100">

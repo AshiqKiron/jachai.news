@@ -17,6 +17,14 @@ export type AdminSourceStat = {
   ingest_mode: SourceIngestMode;
 };
 
+export type IngestSourceOutcome = {
+  source_id: number;
+  name: string;
+  status: "success" | "failed" | "skipped";
+  articles_created: number;
+  error?: string | null;
+};
+
 export type IngestResponse = {
   sources_processed: number;
   articles_fetched: number;
@@ -26,4 +34,20 @@ export type IngestResponse = {
   clusters_created: number;
   clusters_updated: number;
   errors: string[];
+  source_outcomes?: IngestSourceOutcome[];
+};
+
+export type IngestAccepted = {
+  job_id: string;
+  status: string;
+};
+
+export type IngestJobStatus = {
+  job_id: string;
+  status: string;
+  result: IngestResponse | null;
+  error: string | null;
+  progress_current?: number | null;
+  progress_total?: number | null;
+  source_outcomes?: IngestSourceOutcome[];
 };

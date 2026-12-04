@@ -7,10 +7,15 @@ export async function GET() {
   const unauthorized = await requireAdminRouteAuthorized();
   if (unauthorized) return unauthorized;
 
-  const sources = await fetchAdminSources();
-  return NextResponse.json(sources, {
-    headers: { "Cache-Control": "private, no-store" },
-  });
+  try {
+    const sources = await fetchAdminSources();
+    return NextResponse.json(sources, {
+      headers: { "Cache-Control": "private, no-store" },
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Could not load sources.";
+    return NextResponse.json({ error: message }, { status: 502 });
+  }
 }
 
 export async function POST(request: Request) {

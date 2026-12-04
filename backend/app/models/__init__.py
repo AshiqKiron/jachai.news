@@ -1,4 +1,5 @@
 from app.models.article import Article
+from app.models.feed_pull_cache import FeedPullCache
 from app.models.article_excerpt import ArticleExcerpt
 from app.models.article_title import ArticleTitle
 from app.models.cluster import Cluster
@@ -13,6 +14,7 @@ __all__ = [
     "ArticleTitle",
     "Cluster",
     "ClusterEvent",
+    "FeedPullCache",
     "Source",
     "VerifiedClaim",
     "VerificationJob",

@@ -123,7 +123,7 @@ For a **fully local** Postgres (offline dev), use:
 npm run stack:up
 ```
 
-(`docker-compose.yml` with bundled pgvector Postgres.)
+(`docker/docker-compose.yml` with bundled pgvector Postgres.)
 
 ---
 

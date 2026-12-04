@@ -24,7 +24,7 @@ export function SiteHeader() {
           </Link>
           {!admin ? (
             <p className="text-[11px] leading-snug text-zinc-500 sm:text-xs dark:text-zinc-400">
-              This country deserves a better class of media.
+              See every side of the story in one place.
             </p>
           ) : null}
         </div>

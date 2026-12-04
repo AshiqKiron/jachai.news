@@ -28,11 +28,60 @@ RUMOR_RE: Pattern[str] = re.compile(
     re.IGNORECASE,
 )
 
+# First match wins. Section, tags, and feed URL are tried before the headline.
+# Earlier rows beat later ones, so "world cup" stays sports and a politics tag
+# beats a world tag on the same item.
 TOPIC_KEYWORDS: dict[str, tuple[str, str, str]] = {
-    "economy": ("Economy", "অর্থনীতি", r"business|econom|finance|trade|market|অর্থনীতি|বাণিজ্য|শেয়ার|বাজার"),
+    "economy": (
+        "Economy",
+        "অর্থনীতি",
+        r"business|econom|finance|trade|market|\bbanks?\b|অর্থনীতি|বাণিজ্য|শেয়ার|বাজার|ব্যাংক|অর্থ-বাণিজ্য",
+    ),
     "politics": ("Politics", "রাজনীতি", r"politic|election|parliament|vote|রাজনীতি|নির্বাচন|সংসদ|মন্ত্রী"),
-    "environment": ("Environment", "পরিবেশ", r"climate|environment|flood|cyclone|পরিবেশ|জলবায়ু|বন্যা"),
-    "sports": ("Sports", "খেলা", r"sport|cricket|football|match|cup|খেলা|ক্রিকেট|ফুটবল"),
+    "environment": (
+        "Environment",
+        "পরিবেশ",
+        r"climate|environment|flood|cyclone|weather|পরিবেশ|জলবায়ু|জলবায়ু|বন্যা|আবহাওয়া|আবহাওয়া",
+    ),
+    "sports": ("Sports", "খেলা", r"sport|cricket|football|match|cup|খেলা|ক্রিকেট|ফুটবল|বিশ্বকাপ"),
+    "crime": (
+        "Crime",
+        "অপরাধ",
+        r"\bcrime\b|\bcourt\b|law-courts|আইন\s*ও\s*অপরাধ|আদালত|অপরাধ|মামলা",
+    ),
+    "world": (
+        "World",
+        "আন্তর্জাতিক",
+        r"\bworld\b|foreign affairs|\binternational\b|আন্তর্জাতিক|বিশ্ব\s*সংবাদ|(?<![\u0980-\u09FF])বিশ্ব(?!বিদ্যালয়|বিদ্যালয়|কাপ)",
+    ),
+    "education": ("Education", "শিক্ষা", r"\beducation\b|\bcampus\b|শিক্ষা|ভর্তি"),
+    "technology": (
+        "Technology",
+        "প্রযুক্তি",
+        r"\btechnology\b|\btech\b|\bscience\b|তথ্যপ্রযুক্তি|প্রযুক্তি|বিজ্ঞান",
+    ),
+    "entertainment": ("Entertainment", "বিনোদন", r"showtime|\bentertainment\b|বিনোদন"),
+    "health": ("Health", "স্বাস্থ্য", r"\bhealth|স্বাস্থ্য"),
+    "energy": ("Energy", "জ্বালানি", r"energy|জ্বালানি|বিদ্যুৎ"),
+    "opinion": ("Opinion", "মতামত", r"\bopinion\b|\beditorial\b|মতামত"),
+}
+
+# Above news so a later article can replace a generic label.
+# Existing order stays: sports < environment < economy < politics.
+_TOPIC_PRIORITY: dict[str, int] = {
+    "news": 0,
+    "opinion": 1,
+    "world": 2,
+    "entertainment": 3,
+    "technology": 4,
+    "health": 5,
+    "education": 6,
+    "energy": 7,
+    "crime": 8,
+    "sports": 10,
+    "environment": 20,
+    "economy": 30,
+    "politics": 40,
 }
 
 MAX_BODY_CHARS = 50_000
@@ -84,6 +133,15 @@ def assess_rumor_coverage(title: str, excerpt: str | None) -> RumorAssessment:
     return RumorAssessment(is_rumor=False, reason=None)
 
 
+def _match_topic(haystack: str) -> TopicGuess | None:
+    if not haystack.strip():
+        return None
+    for topic_id, (category, category_bn, pattern) in TOPIC_KEYWORDS.items():
+        if re.search(pattern, haystack, re.IGNORECASE):
+            return TopicGuess(topic_id=topic_id, category=category, category_bn=category_bn)
+    return None
+
+
 def infer_story_topic(
     *,
     title: str,
@@ -91,17 +149,14 @@ def infer_story_topic(
     tags: tuple[str, ...],
     feed_url: str | None,
 ) -> TopicGuess:
-    haystack = " ".join(
-        [
-            title,
-            section or "",
-            " ".join(tags),
-            feed_url or "",
-        ]
-    ).lower()
-    for topic_id, (category, category_bn, pattern) in TOPIC_KEYWORDS.items():
-        if re.search(pattern, haystack, re.IGNORECASE):
-            return TopicGuess(topic_id=topic_id, category=category, category_bn=category_bn)
+    """Prefer the outlet's RSS section over words in the headline."""
+    meta = " ".join(part for part in (section, " ".join(tags), feed_url) if part)
+    from_meta = _match_topic(meta)
+    if from_meta is not None:
+        return from_meta
+    from_title = _match_topic(title)
+    if from_title is not None:
+        return from_title
     return TopicGuess(topic_id="news", category="News", category_bn="সংবাদ")
 
 
@@ -111,8 +166,7 @@ def apply_topic_to_cluster(cluster, guess: TopicGuess) -> None:
         cluster.category = guess.category
         cluster.category_bn = guess.category_bn
         return
-    priority = {"news": 0, "sports": 1, "environment": 2, "economy": 3, "politics": 4}
-    if priority.get(guess.topic_id, 0) > priority.get(cluster.topic_id or "news", 0):
+    if _TOPIC_PRIORITY.get(guess.topic_id, 0) > _TOPIC_PRIORITY.get(cluster.topic_id or "news", 0):
         cluster.topic_id = guess.topic_id
         cluster.category = guess.category
         cluster.category_bn = guess.category_bn

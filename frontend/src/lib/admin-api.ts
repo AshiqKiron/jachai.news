@@ -6,7 +6,14 @@ import {
   API_WRITE_TIMEOUT_MS,
   fetchJsonSafe,
 } from "@/lib/api-resilience";
+import {
+  fetchAdminIngestJobStatus,
+  startAdminIngest,
+  type StartAdminIngestResult,
+} from "@/lib/admin-ingest-server";
 import type { AdminIngestSchedule, AdminSourceStat, IngestResponse } from "@/lib/admin-types";
+
+export { fetchAdminIngestJobStatus, startAdminIngest, type StartAdminIngestResult };
 
 const API_BASE = SERVER_API_BASE;
 const ADMIN_OVERVIEW_REVALIDATE_SEC = 15;
@@ -59,24 +66,13 @@ export async function fetchAdminSources(): Promise<AdminSourceStat[]> {
     cache: "no-store",
     timeoutMs: ADMIN_SOURCES_LIST_TIMEOUT_MS,
   });
-  return result.ok ? result.data : [];
+  if (!result.ok) {
+    const message =
+      result.error instanceof Error ? result.error.message : "Could not load sources from API.";
+    throw new Error(message);
+  }
+  return result.data;
 }
-
-function ingestHeaders(): HeadersInit {
-  const headers: HeadersInit = { Accept: "application/json" };
-  const ingestKey = process.env.INGEST_API_KEY;
-  if (ingestKey) headers["X-Ingest-Key"] = ingestKey;
-  return headers;
-}
-
-type IngestAccepted = { job_id: string; status: string };
-
-type IngestJobStatus = {
-  job_id: string;
-  status: string;
-  result: IngestResponse | null;
-  error: string | null;
-};
 
 const INGEST_POLL_MS = 2000;
 const INGEST_POLL_MAX_MS = 15 * 60 * 1000;
@@ -88,15 +84,7 @@ async function wait(ms: number): Promise<void> {
 async function pollIngestJob(jobId: string): Promise<IngestResponse> {
   const started = Date.now();
   while (Date.now() - started < INGEST_POLL_MAX_MS) {
-    const response = await fetch(`${API_BASE}/ingest/jobs/${jobId}`, {
-      headers: ingestHeaders(),
-      cache: "no-store",
-    });
-    if (!response.ok) {
-      const detail = await response.text();
-      throw new Error(detail || `Ingest status failed (${response.status})`);
-    }
-    const status = (await response.json()) as IngestJobStatus;
+    const status = await fetchAdminIngestJobStatus(jobId);
     if (status.status === "SUCCESS" && status.result) {
       return status.result;
     }
@@ -109,20 +97,11 @@ async function pollIngestJob(jobId: string): Promise<IngestResponse> {
 }
 
 export async function triggerAdminIngest(): Promise<IngestResponse> {
-  const response = await fetch(`${API_BASE}/ingest`, {
-    method: "POST",
-    headers: ingestHeaders(),
-    cache: "no-store",
-  });
-  if (response.status === 202) {
-    const accepted = (await response.json()) as IngestAccepted;
-    return pollIngestJob(accepted.job_id);
+  const started = await startAdminIngest();
+  if (started.kind === "queued") {
+    return pollIngestJob(started.accepted.job_id);
   }
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail || `Ingest failed (${response.status})`);
-  }
-  return (await response.json()) as IngestResponse;
+  return started.result;
 }
 
 export async function fetchAdminIngestSchedule(): Promise<AdminIngestSchedule | null> {

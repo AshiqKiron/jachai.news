@@ -23,27 +23,41 @@ async def _scheduled_ingest_tick() -> dict[str, object]:
         return await run_scheduled_ingest_if_due(session)
 
 
+def _ingest_progress_callback(result, done: int, total: int) -> None:
+    from celery import current_task
+
+    task = current_task
+    if task is None or not getattr(task, "request", None):
+        return
+    rows = [
+        {
+            "source_id": row.source_id,
+            "name": row.name,
+            "status": row.status,
+            "articles_created": row.articles_created,
+            "error": row.error,
+        }
+        for row in result.source_outcomes
+    ]
+    task.update_state(
+        state="PROGRESS",
+        meta={"current": done, "total": total, "source_outcomes": rows},
+    )
+
+
 async def _run_rss_ingest() -> dict[str, object]:
     from app.core.database import SessionLocal
+    from app.services.ingest_response import ingest_response_from_result
     from app.services.ops_alerts import notify_ingest_failed, notify_ingest_finished, notify_ingest_started
     from app.services.rss_ingestion import run_rss_ingest
 
     await notify_ingest_started(channel="worker")
     try:
         async with SessionLocal() as session:
-            result = await run_rss_ingest(session)
+            result = await run_rss_ingest(session, on_source_finished=_ingest_progress_callback)
     except Exception as exc:
         await notify_ingest_failed(exc, channel="worker")
         raise
 
     await notify_ingest_finished(result, channel="worker")
-    return {
-        "sources_processed": result.sources_processed,
-        "articles_fetched": result.articles_fetched,
-        "articles_created": result.articles_created,
-        "articles_skipped_duplicate": result.articles_skipped_duplicate,
-        "titles_revised": result.titles_revised,
-        "clusters_created": result.clusters_created,
-        "clusters_updated": result.clusters_updated,
-        "errors": result.errors,
-    }
+    return ingest_response_from_result(result).model_dump()

@@ -1,5 +1,8 @@
+import asyncio
+
 from fastapi import APIRouter, Header, HTTPException, status
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 
 from app.core.config import settings
 from app.core.rate_limit import redis_unreachable
@@ -7,9 +10,11 @@ from app.core.database import SessionLocal
 from app.schemas.ingest import IngestAcceptedResponse, IngestJobStatusResponse, IngestResponse
 from app.services.ingest_queue import enqueue_rss_ingest, get_ingest_job_status
 from app.services.ops_alerts import notify_ingest_failed, notify_ingest_finished
-from app.services.rss_ingestion import IngestResult, run_rss_ingest
+from app.services.ingest_response import ingest_response_from_result
+from app.services.rss_ingestion import run_rss_ingest
 
 router = APIRouter()
+_ingest_lock = asyncio.Lock()
 
 
 def _check_ingest_key(x_ingest_key: str | None) -> None:
@@ -17,24 +22,17 @@ def _check_ingest_key(x_ingest_key: str | None) -> None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid ingest key")
 
 
-def _ingest_response_from_result(result: IngestResult) -> IngestResponse:
-    return IngestResponse(
-        sources_processed=result.sources_processed,
-        articles_fetched=result.articles_fetched,
-        articles_created=result.articles_created,
-        articles_skipped_duplicate=result.articles_skipped_duplicate,
-        titles_revised=result.titles_revised,
-        clusters_created=result.clusters_created,
-        clusters_updated=result.clusters_updated,
-        errors=result.errors,
-    )
-
-
 @router.post("", response_model=IngestResponse, responses={202: {"model": IngestAcceptedResponse}})
 async def trigger_rss_ingest(
     x_ingest_key: str | None = Header(default=None, alias="X-Ingest-Key"),
 ):
     _check_ingest_key(x_ingest_key)
+
+    if _ingest_lock.locked():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Ingest is already running. Wait for it to finish, then try again.",
+        )
 
     if settings.ingest_uses_queue:
         try:
@@ -47,14 +45,34 @@ async def trigger_rss_ingest(
             return JSONResponse(status_code=status.HTTP_202_ACCEPTED, content=body.model_dump())
 
     try:
-        async with SessionLocal() as db:
-            result = await run_rss_ingest(db)
+        async with _ingest_lock:
+            async with SessionLocal() as db:
+                try:
+                    result = await run_rss_ingest(db)
+                except SQLAlchemyError as exc:
+                    await db.rollback()
+                    raise exc
+    except DBAPIError as exc:
+        await notify_ingest_failed(exc, channel="api")
+        detail = "Database timed out during ingest. Try again or run ingest via Celery worker."
+        if "statement timeout" in str(exc).lower():
+            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=detail) from exc
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+    except SQLAlchemyError as exc:
+        await notify_ingest_failed(exc, channel="api")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database error during ingest. Partial pulls may have saved; try again.",
+        ) from exc
     except Exception as exc:
         await notify_ingest_failed(exc, channel="api")
-        raise
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=str(exc)[:500] or "Ingest failed unexpectedly.",
+        ) from exc
 
     await notify_ingest_finished(result, channel="api")
-    return _ingest_response_from_result(result)
+    return ingest_response_from_result(result)
 
 
 @router.get("/jobs/{job_id}", response_model=IngestJobStatusResponse)

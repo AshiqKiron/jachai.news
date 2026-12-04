@@ -58,7 +58,7 @@ flowchart LR
 | Workers | Celery (`ingest`, `verification` queues) + **beat** | Async RSS ingest, scheduled pull (`ingest_schedule` / `app_settings`), verification jobs when `REDIS_URL` is set |
 | Web app | `frontend/` | Next.js 15 App Router, React 19, Tailwind, PWA; English + Bangla product copy |
 | Auth / Pro | `supabase/migrations/`, `frontend/src/lib/supabase.ts` | Profiles, subscriptions, payment tables (PayEurasia checkout planned); RLS on user metadata |
-| Ops | `docker-compose.yml`, `docs/DEPLOYMENT.md` | Local Postgres (pgvector), Redis, API, worker; production release playbook |
+| Ops | `docker/`, `docs/DEPLOYMENT.md` | Optional Compose stack (Postgres pgvector, Redis, API, worker); production release playbook |
 
 ### Request paths (frontend)
 
@@ -83,7 +83,7 @@ khatinews.com/
 ├── frontend/             # Next.js App Router, PWA, Supabase client
 ├── supabase/             # Migrations (profiles, Pro, dossiers/alerts)
 ├── docs/                 # DEPLOYMENT.md, CURSOR_RULES.md (agent rules), ops notes
-├── docker-compose.yml    # Postgres (pgvector), Redis, API, worker
+├── docker/               # Compose + Dockerfile (optional local stack)
 ├── package.json          # dev:frontend, dev:backend, stack:up, ingest:backend, workers
 ├── .cursor/rules/        # Detailed Cursor rules — see docs/CURSOR_RULES.md
 └── README.md
@@ -204,7 +204,7 @@ Large exports and assets go through `app/services/object_storage.py` (Supabase S
 ## Docker (API image only)
 
 ```bash
-docker build -t khatinews-api ./backend
+docker build -t khatinews-api -f docker/Dockerfile .
 docker run --rm -p 3001:8000 -e DATABASE_URL=postgresql+asyncpg://... khatinews-api
 ```
 
@@ -227,7 +227,7 @@ Logic lives in `backend/app/services/rss_ingestion.py` (uses `rss_parser.py`).
 ## Workers
 
 ```bash
-# With Redis running (see docker-compose or your own broker)
+# With Redis running (see docker/ Compose or your own broker)
 npm run worker:backend
 npm run worker:beat    # scheduled RSS when INGEST_SCHEDULER_ENABLED + Redis
 npm run worker:verification   # optional dedicated verification worker

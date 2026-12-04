@@ -2,8 +2,18 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { ADMIN_INGEST_CLIENT_TIMEOUT_MS, patchAdminRoute, postAdminRoute } from "@/lib/admin-proxy-client";
-import type { AdminIngestSchedule, IngestResponse } from "@/lib/admin-types";
+import { AdminIngestRunStatus } from "@/components/admin/AdminIngestRunStatus";
+import { ADMIN_INGEST_CLIENT_TIMEOUT_MS, patchAdminRoute } from "@/lib/admin-proxy-client";
+import type {
+  AdminIngestSchedule,
+  AdminSourceStat,
+  IngestAccepted,
+  IngestJobStatus,
+  IngestResponse,
+  IngestSourceOutcome,
+} from "@/lib/admin-types";
+import { pollAdminIngestJob } from "@/lib/ingest-progress";
+import { parseApiErrorBody } from "@/lib/api-resilience";
 import {
   formatIngestScheduleHint,
   ingestIntervalLabel,
@@ -12,6 +22,7 @@ import {
 
 type Props = {
   initialSchedule?: AdminIngestSchedule | null;
+  sources?: AdminSourceStat[];
 };
 
 function formatWhen(value: string | null): string {
@@ -23,10 +34,13 @@ function formatWhen(value: string | null): string {
   }).format(new Date(value));
 }
 
-export function AdminIngestPanel({ initialSchedule = null }: Props) {
+export function AdminIngestPanel({ initialSchedule = null, sources = [] }: Props) {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<IngestResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [runStatusLabel, setRunStatusLabel] = useState<string | null>(null);
+  const [progressPercent, setProgressPercent] = useState<number | null>(null);
+  const [liveOutcomes, setLiveOutcomes] = useState<IngestSourceOutcome[]>([]);
   const [schedule, setSchedule] = useState<AdminIngestSchedule | null>(initialSchedule);
   const [intervalDraft, setIntervalDraft] = useState<number>(
     initialSchedule?.interval_minutes ?? 60,
@@ -89,24 +103,71 @@ export function AdminIngestPanel({ initialSchedule = null }: Props) {
     }
   }
 
+  async function fetchIngestJobStatus(jobId: string): Promise<IngestJobStatus> {
+    const response = await fetch(`/api/admin/ingest/jobs/${encodeURIComponent(jobId)}`, {
+      cache: "no-store",
+    });
+    const raw = await response.text();
+    if (!response.ok) {
+      throw new Error(parseApiErrorBody(raw, "Could not read ingest progress."));
+    }
+    return JSON.parse(raw) as IngestJobStatus;
+  }
+
   async function runIngest() {
     setLoading(true);
     setError(null);
     setResult(null);
+    setRunStatusLabel("Starting ingest…");
+    setProgressPercent(null);
+    setLiveOutcomes([]);
     try {
-      const data = await postAdminRoute<IngestResponse>(
-        "/api/admin/ingest",
-        undefined,
-        ADMIN_INGEST_CLIENT_TIMEOUT_MS,
-      );
-      setResult(data);
+      const response = await fetch("/api/admin/ingest", {
+        method: "POST",
+        signal: AbortSignal.timeout(ADMIN_INGEST_CLIENT_TIMEOUT_MS),
+      });
+      const raw = await response.text();
+
+      if (response.status === 202) {
+        const accepted = JSON.parse(raw) as IngestAccepted;
+        setRunStatusLabel("Queued on worker…");
+        setProgressPercent(2);
+        const data = await pollAdminIngestJob(
+          accepted.job_id,
+          (snapshot) => {
+            setRunStatusLabel(snapshot.statusLabel);
+            setProgressPercent(snapshot.progressPercent);
+            if (snapshot.sourceOutcomes?.length) {
+              setLiveOutcomes(snapshot.sourceOutcomes);
+            }
+          },
+          fetchIngestJobStatus,
+        );
+        setResult(data);
+        setLiveOutcomes(data.source_outcomes ?? []);
+        setProgressPercent(100);
+        setRunStatusLabel("Ingest finished.");
+      } else if (response.ok) {
+        const data = JSON.parse(raw) as IngestResponse;
+        setRunStatusLabel("Ingest finished.");
+        setProgressPercent(100);
+        setLiveOutcomes(data.source_outcomes ?? []);
+        setResult(data);
+      } else {
+        throw new Error(parseApiErrorBody(raw, "Ingest failed."));
+      }
       window.dispatchEvent(new CustomEvent("shorup:admin-refresh"));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Ingest failed.");
+      setRunStatusLabel(null);
+      setProgressPercent(null);
     } finally {
       setLoading(false);
     }
   }
+
+  const displayOutcomes =
+    liveOutcomes.length > 0 ? liveOutcomes : (result?.source_outcomes ?? []);
 
   return (
     <section className="rounded-xl border border-zinc-800 bg-ink-900/50 p-5">
@@ -164,8 +225,15 @@ export function AdminIngestPanel({ initialSchedule = null }: Props) {
         disabled={loading}
         className="mt-4 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-ink-950 disabled:opacity-60"
       >
-        {loading ? "Running ingest (may queue on worker)…" : "Run ingest now"}
+        {loading ? "Ingest running…" : "Run ingest now"}
       </button>
+      <AdminIngestRunStatus
+        running={loading}
+        progressPercent={progressPercent}
+        statusLabel={runStatusLabel}
+        sources={sources}
+        outcomes={displayOutcomes}
+      />
       {error ? <p className="mt-3 text-sm text-red-400">{error}</p> : null}
       {result ? (
         <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">

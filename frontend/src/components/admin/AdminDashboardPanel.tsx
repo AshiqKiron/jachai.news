@@ -274,7 +274,10 @@ export function AdminDashboardPanel({
             <AdminSourcesPanel sources={overview?.sources ?? []} />
           </ClientErrorBoundary>
           <ClientErrorBoundary title="Ingest panel could not load">
-            <AdminIngestPanel initialSchedule={overview?.ingest_schedule ?? null} />
+            <AdminIngestPanel
+              initialSchedule={overview?.ingest_schedule ?? null}
+              sources={overview?.sources ?? []}
+            />
           </ClientErrorBoundary>
         </div>
       ) : null}

@@ -1,10 +1,10 @@
 import Link from "next/link";
 
-import { ArticleImage } from "@/components/ArticleImage";
-import { resolveArticleImageUrl } from "@/lib/article-image-url";
 import { ApiDegradedBanner } from "@/components/ApiDegradedBanner";
-import { StoryFeedCard } from "@/components/StoryFeedCard";
+import { BrowseArticlesSection } from "@/components/BrowseArticlesSection";
+import { BrowseClustersSection } from "@/components/BrowseClustersSection";
 import { DEMO_STORIES } from "@/lib/demo-data";
+import { FEED_PAGE_SIZE } from "@/lib/subscription-features";
 import { getBrowseClusters, getLatestArticlesFeed } from "@/lib/stories";
 
 export default async function BrowsePage({
@@ -14,10 +14,13 @@ export default async function BrowsePage({
 }) {
   const { cluster: clusterSlug } = await searchParams;
 
-  const [articlesFeed, clustersFeed] = await Promise.all([getLatestArticlesFeed(24), getBrowseClusters(24)]);
+  const [articlesFeed, clustersFeed] = await Promise.all([
+    getLatestArticlesFeed(FEED_PAGE_SIZE),
+    getBrowseClusters(FEED_PAGE_SIZE),
+  ]);
 
-  const { stories, fromApi: clustersFromApi } = clustersFeed;
-  const { items: articleItems, fromApi: articlesFromApi } = articlesFeed;
+  const { stories, total: clusterTotal, fromApi: clustersFromApi } = clustersFeed;
+  const { items: articleItems, total: articleTotal, fromApi: articlesFromApi } = articlesFeed;
   const demoBySlug = new Map(DEMO_STORIES.map((s) => [s.slug, s]));
   const activeStory = clusterSlug ? stories.find((s) => s.slug === clusterSlug) ?? demoBySlug.get(clusterSlug) : undefined;
 
@@ -45,53 +48,9 @@ export default async function BrowsePage({
         </section>
       ) : null}
 
-      <section>
-        <h2 className="mb-3 text-sm font-medium uppercase tracking-widest text-zinc-500">Clusters</h2>
-        <div className="grid gap-4 md:grid-cols-2">
-          {stories.map((story) => (
-            <StoryFeedCard key={story.slug} story={story} />
-          ))}
-        </div>
-      </section>
+      <BrowseClustersSection initialStories={stories} total={clusterTotal} />
 
-      {articleItems.length > 0 ? (
-        <section>
-          <h2 className="mb-3 text-sm font-medium uppercase tracking-widest text-zinc-500">Latest articles (API)</h2>
-          <ul className="divide-y divide-zinc-800 rounded-xl border border-zinc-800">
-            {articleItems.map((article) => (
-              <li key={article.id} className="px-4 py-3">
-                <div className="flex gap-3">
-                  <a
-                    href={article.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="shrink-0 overflow-hidden rounded-lg"
-                  >
-                    <ArticleImage
-                      src={resolveArticleImageUrl(article.image_url)}
-                      alt=""
-                      className="h-16 w-24 object-cover"
-                    />
-                  </a>
-                  <div className="min-w-0 flex-1">
-                    <a
-                      href={article.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="font-medium text-zinc-100"
-                    >
-                      {article.title}
-                    </a>
-                    {article.excerpt ? (
-                      <p className="mt-1 line-clamp-2 text-sm text-zinc-500">{article.excerpt}</p>
-                    ) : null}
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+      <BrowseArticlesSection initialArticles={articleItems} total={articleTotal} />
     </div>
   );
 }

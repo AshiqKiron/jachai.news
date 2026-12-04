@@ -3,7 +3,6 @@ import { unstable_cache } from "next/cache";
 import {
   fetchArticlesFeed,
   fetchBiasOverviewFeed,
-  fetchClusters,
   fetchRumors,
   tryApiGet,
   tryFetchClusterBySlug,
@@ -21,6 +20,16 @@ import {
   pickPrimaryBengaliHeadline,
 } from "@/lib/mixed-script-text";
 import { applySourceDerivedSummaries } from "@/lib/source-digest";
+import { FEED_PAGE_SIZE } from "@/lib/subscription-features";
+
+/** Cluster and article pages are heavier than a shell listing, so wait longer than the 750ms shell timeout. */
+const FEED_PAGE_TIMEOUT_MS = 8_000;
+
+export type StoryPage = {
+  stories: Story[];
+  total: number;
+  fromApi: boolean;
+};
 
 function deriveTitleBn(clusterTitle: string, articles: Story["articles"]): string {
   const title = clusterTitle.trim();
@@ -108,22 +117,34 @@ export function demoStoryFromCluster(cluster: Cluster): Story | undefined {
   return getStoryBySlug(cluster.slug);
 }
 
-async function loadTopStoriesUncached(limit: number): Promise<{ stories: Story[]; fromApi: boolean }> {
-  const data = await tryApiGet<{ items: Cluster[]; total: number }>(`/clusters?limit=${limit}`);
-  if (data && data.items.length > 0) {
-    return { stories: data.items.map((c) => storyFromCluster(c)), fromApi: true };
+async function loadTopStoriesUncached(limit: number, offset: number): Promise<StoryPage> {
+  const data = await tryApiGet<{ items: Cluster[]; total: number }>(
+    `/clusters?limit=${limit}&offset=${offset}`,
+    FEED_PAGE_TIMEOUT_MS,
+  );
+  if (data && (data.items.length > 0 || offset > 0)) {
+    return {
+      stories: data.items.map((c) => storyFromCluster(c)),
+      total: data.total ?? 0,
+      fromApi: true,
+    };
   }
-  return { stories: DEMO_STORIES.slice(0, limit).map(finalizeStory), fromApi: false };
+  const demo = DEMO_STORIES.map(finalizeStory);
+  return {
+    stories: demo.slice(offset, offset + limit),
+    total: demo.length,
+    fromApi: false,
+  };
 }
 
 const getTopStoriesCached = unstable_cache(
-  async (limit: number) => loadTopStoriesUncached(limit),
+  async (limit: number, offset: number) => loadTopStoriesUncached(limit, offset),
   ["top-stories"],
   { revalidate: 60 },
 );
 
-export async function getTopStories(limit = 12): Promise<{ stories: Story[]; fromApi: boolean }> {
-  return getTopStoriesCached(limit);
+export async function getTopStories(limit = FEED_PAGE_SIZE, offset = 0): Promise<StoryPage> {
+  return getTopStoriesCached(limit, offset);
 }
 
 /** Route handlers and other non-RSC callers (avoids `unstable_cache` request context). */
@@ -161,16 +182,8 @@ export async function getRumorsFeed(limit = 30): Promise<{ items: Article[]; fro
   return { items: DEMO_RUMOR_ARTICLES.slice(0, limit), fromApi: false };
 }
 
-export async function getBrowseClusters(limit = 24): Promise<{ stories: Story[]; fromApi: boolean }> {
-  try {
-    const data = await fetchClusters(limit);
-    if (data.items.length > 0) {
-      return { stories: data.items.map((c) => storyFromCluster(c)), fromApi: true };
-    }
-  } catch {
-    /* demo */
-  }
-  return { stories: DEMO_STORIES.map(finalizeStory), fromApi: false };
+export async function getBrowseClusters(limit = FEED_PAGE_SIZE, offset = 0): Promise<StoryPage> {
+  return getTopStories(limit, offset);
 }
 
 export type BiasSourceView = {
@@ -205,11 +218,10 @@ export async function getBiasSources(): Promise<{ sources: BiasSourceView[]; fro
 }
 
 export async function getLatestArticlesFeed(
-  limit = 24,
+  limit = FEED_PAGE_SIZE,
+  offset = 0,
 ): Promise<{ items: Article[]; total: number; fromApi: boolean }> {
-  const feed = await fetchArticlesFeed(limit);
-  if (feed.fromApi) return feed;
-  return { items: [], total: 0, fromApi: false };
+  return fetchArticlesFeed(limit, undefined, offset, FEED_PAGE_TIMEOUT_MS);
 }
 
 export async function getBlindspotStories(

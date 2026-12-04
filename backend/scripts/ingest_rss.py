@@ -41,6 +41,7 @@ async def _run_sync() -> int:
         f"Created: {result.articles_created} | "
         f"Duplicates skipped: {result.articles_skipped_duplicate} | "
         f"Titles revised: {result.titles_revised} | "
+        f"Unchanged feeds: {result.feeds_not_modified} | "
         f"Clusters created: {result.clusters_created}"
     )
     if result.errors:

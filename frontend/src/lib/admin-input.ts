@@ -19,11 +19,7 @@ function isHttpUrl(value: string): boolean {
   }
 }
 
-export function validateRssSourceInput(
-  name: string,
-  feedUrl: string,
-  biasScoreRaw: string,
-): AdminInputValidation {
+export function validateRssSourceInput(name: string, feedUrl: string): AdminInputValidation {
   const trimmedName = name.trim();
   const trimmedUrl = feedUrl.trim();
 
@@ -41,29 +37,17 @@ export function validateRssSourceInput(
     return { ok: false, message: "Feed URL must start with http:// or https://." };
   }
 
-  if (biasScoreRaw.trim() !== "") {
-    const parsed = Number.parseFloat(biasScoreRaw);
-    if (!Number.isFinite(parsed) || parsed < -1 || parsed > 1) {
-      return { ok: false, message: "Bias score must be between -1 and 1." };
-    }
-  }
-
   return { ok: true };
 }
 
 export function buildRssSourcePayload(
   name: string,
   feedUrl: string,
-  biasScoreRaw: string,
-): { name: string; feed_url: string; bias_score?: number } {
-  const payload: { name: string; feed_url: string; bias_score?: number } = {
+): { name: string; feed_url: string } {
+  return {
     name: name.trim(),
     feed_url: feedUrl.trim(),
   };
-  if (biasScoreRaw.trim() !== "") {
-    payload.bias_score = Number.parseFloat(biasScoreRaw);
-  }
-  return payload;
 }
 
 export function isPlaceholderFeedUrl(feedUrl: string): boolean {
@@ -82,7 +66,7 @@ export function feedUrlDraftForSource(source: AdminSourceStat): string {
   return source.feed_url ?? "";
 }
 
-function validateNameAndBias(name: string, biasScoreRaw: string): AdminInputValidation {
+export function validateFileSourceInput(name: string): AdminInputValidation {
   const trimmedName = name.trim();
   if (trimmedName.length < MIN_SOURCE_NAME_LENGTH) {
     return { ok: false, message: "Source name is required." };
@@ -90,31 +74,14 @@ function validateNameAndBias(name: string, biasScoreRaw: string): AdminInputVali
   if (trimmedName.length > MAX_SOURCE_NAME_LENGTH) {
     return { ok: false, message: "Source name is too long." };
   }
-  if (biasScoreRaw.trim() !== "") {
-    const parsed = Number.parseFloat(biasScoreRaw);
-    if (!Number.isFinite(parsed) || parsed < -1 || parsed > 1) {
-      return { ok: false, message: "Bias score must be between -1 and 1." };
-    }
-  }
   return { ok: true };
 }
 
-export function validateFileSourceInput(name: string, biasScoreRaw: string): AdminInputValidation {
-  return validateNameAndBias(name, biasScoreRaw);
-}
-
-export function buildFileSourcePayload(
-  name: string,
-  biasScoreRaw: string,
-): { name: string; ingest_mode: "file"; bias_score?: number } {
-  const payload: { name: string; ingest_mode: "file"; bias_score?: number } = {
+export function buildFileSourcePayload(name: string): { name: string; ingest_mode: "file" } {
+  return {
     name: name.trim(),
     ingest_mode: "file",
   };
-  if (biasScoreRaw.trim() !== "") {
-    payload.bias_score = Number.parseFloat(biasScoreRaw);
-  }
-  return payload;
 }
 
 export const ACCEPT_FEED_UPLOAD =

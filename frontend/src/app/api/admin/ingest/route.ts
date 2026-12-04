@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 
 import { ADMIN_COOKIE_NAME, verifyAdminSession } from "@/lib/admin-auth";
-import { triggerAdminIngest } from "@/lib/admin-api";
+import { startAdminIngest } from "@/lib/admin-ingest-server";
 
 export async function POST() {
   const session = (await cookies()).get(ADMIN_COOKIE_NAME)?.value;
@@ -11,8 +11,11 @@ export async function POST() {
   }
 
   try {
-    const result = await triggerAdminIngest();
-    return NextResponse.json(result);
+    const started = await startAdminIngest();
+    if (started.kind === "queued") {
+      return NextResponse.json(started.accepted, { status: 202 });
+    }
+    return NextResponse.json(started.result);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Ingest failed.";
     return NextResponse.json({ error: message }, { status: 502 });

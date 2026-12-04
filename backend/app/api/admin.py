@@ -15,7 +15,8 @@ from app.schemas.ingest import IngestResponse
 from app.services.admin_stats import get_admin_overview
 from app.services.admin_sources import create_admin_source, list_admin_sources, remove_admin_source, update_admin_source
 from app.services.feed_file_import import import_feed_file_for_source
-from app.services.rss_ingestion import IngestResult, run_rss_ingest_for_source
+from app.services.ingest_response import ingest_response_from_result
+from app.services.rss_ingestion import run_rss_ingest_for_source
 from app.models.source import Source
 from app.services.ingest_schedule import (
     ALLOWED_INGEST_INTERVAL_MINUTES,
@@ -31,19 +32,6 @@ router = APIRouter()
 def _require_admin_key(x_admin_key: str | None) -> None:
     if settings.admin_api_key and x_admin_key != settings.admin_api_key:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid admin key")
-
-
-def _ingest_response_from_result(result: IngestResult) -> IngestResponse:
-    return IngestResponse(
-        sources_processed=result.sources_processed,
-        articles_fetched=result.articles_fetched,
-        articles_created=result.articles_created,
-        articles_skipped_duplicate=result.articles_skipped_duplicate,
-        titles_revised=result.titles_revised,
-        clusters_created=result.clusters_created,
-        clusters_updated=result.clusters_updated,
-        errors=result.errors,
-    )
 
 
 async def _ingest_schedule_response(session: AsyncSession) -> AdminIngestScheduleResponse:
@@ -141,7 +129,7 @@ async def admin_ingest_source(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
-    return _ingest_response_from_result(result)
+    return ingest_response_from_result(result)
 
 
 @router.post("/sources/{source_id}/import", response_model=IngestResponse)
@@ -166,4 +154,4 @@ async def admin_import_source_file(
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
 
     await db.commit()
-    return _ingest_response_from_result(result)
+    return ingest_response_from_result(result)

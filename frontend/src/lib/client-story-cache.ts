@@ -13,6 +13,8 @@ type TopStoriesCache = {
   stories: Story[];
   fingerprint: string;
   fetchedAt: number;
+  /** Cluster count reported with the first page, when the API sent one. */
+  total?: number;
 };
 
 function canUseStorage(): boolean {
@@ -42,6 +44,7 @@ function readRawTopStoriesCache(key: string): TopStoriesCache | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as TopStoriesCache;
     if (!Array.isArray(parsed.stories) || typeof parsed.fingerprint !== "string") return null;
+    if (typeof parsed.total !== "number") delete parsed.total;
     return parsed;
   } catch {
     return null;
@@ -74,7 +77,7 @@ export function readTopStoriesCache(): TopStoriesCache | null {
   };
 }
 
-export function writeTopStoriesCache(stories: Story[]): void {
+export function writeTopStoriesCache(stories: Story[], total?: number): void {
   if (!canUseStorage() || stories.length === 0) return;
   try {
     const hydrated = hydrateClientStories(stories);
@@ -82,6 +85,7 @@ export function writeTopStoriesCache(stories: Story[]): void {
       stories: hydrated,
       fingerprint: storiesListFingerprint(hydrated),
       fetchedAt: Date.now(),
+      ...(typeof total === "number" ? { total } : {}),
     };
     localStorage.setItem(TOP_STORIES_KEY, JSON.stringify(payload));
     localStorage.setItem(TOP_FETCHED_AT_KEY, String(payload.fetchedAt));

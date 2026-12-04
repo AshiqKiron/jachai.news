@@ -2,20 +2,24 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
 import unicodedata
+from collections.abc import Callable
 from urllib.parse import urlparse
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.data.bd_sources_seed import BD_SOURCE_SEED
 from app.models.article import Article
 from app.models.cluster import Cluster
+from app.models.feed_pull_cache import FeedPullCache
 from app.models.source import Source
 from app.services.article_availability import refresh_article_availability
 from app.services.article_enrichment import (
@@ -28,7 +32,8 @@ from app.services.article_enrichment import (
 from app.services.article_excerpts import note_article_excerpt
 from app.services.article_titles import note_article_title
 from app.services.cluster_events import log_cluster_merge
-from app.services.rss_parser import ParsedFeedItem, fetch_feed_items
+from app.services.feed_polite_fetch import FeedFetchOutcome, FeedJob, fetch_feeds_politely
+from app.services.rss_parser import ParsedFeedItem
 from app.services.social_preview import load_frozen_preview, page_notes_correction, text_notes_correction
 from app.services.source_ingest_mode import source_uses_rss_pull
 from app.services.story_match import cross_lingual_score, normalize_article_title, prefer_bangla_title
@@ -37,6 +42,8 @@ logger = logging.getLogger(__name__)
 
 CLUSTER_LOOKBACK_HOURS = 72
 CLUSTER_SIMILARITY_THRESHOLD = 0.42
+INGEST_STATEMENT_TIMEOUT = "180s"
+_BENGALI_UNICODE_RANGE = range(0x0980, 0x09FF + 1)
 
 # Extra section feeds that belong to the same outlet (keyed by seed source name).
 _SEED_ADDITIONAL_FEEDS: dict[str, list[str]] = {
@@ -55,6 +62,15 @@ def feed_urls_for_source(source: Source) -> list[str]:
 
 
 @dataclass
+class IngestSourceOutcomeRow:
+    source_id: int
+    name: str
+    status: str
+    articles_created: int = 0
+    error: str | None = None
+
+
+@dataclass
 class IngestResult:
     sources_processed: int = 0
     articles_fetched: int = 0
@@ -63,15 +79,43 @@ class IngestResult:
     titles_revised: int = 0
     clusters_created: int = 0
     clusters_updated: int = 0
+    feeds_not_modified: int = 0
     errors: list[str] = field(default_factory=list)
+    source_outcomes: list[IngestSourceOutcomeRow] = field(default_factory=list)
+
+
+def _is_bengali_slug_char(char: str) -> bool:
+    category = unicodedata.category(char)
+    if category in ("Mn", "Mc") and ord(char) in _BENGALI_UNICODE_RANGE:
+        return True
+    return False
 
 
 def slugify(title: str, max_length: int = 80) -> str:
-    normalized = unicodedata.normalize("NFKC", title).lower()
-    cleaned = re.sub(r"[^\w\s-]", " ", normalized, flags=re.UNICODE)
-    slug = re.sub(r"[\s_-]+", "-", cleaned).strip("-")
-    if not slug:
-        slug = "story"
+    """URL slug for cluster rows — keep Bengali syllables intact (Mc marks, not only \\w)."""
+    normalized = unicodedata.normalize("NFC", title)
+    cleaned = "".join(
+        char if (char.isalnum() or char in " -_" or _is_bengali_slug_char(char)) else " "
+        for char in normalized
+    )
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    words = cleaned.split()
+    if not words:
+        return "story"
+
+    ascii_only = normalized.encode("ascii", "ignore").decode().strip()
+    if ascii_only and not any(ord(word[0]) in _BENGALI_UNICODE_RANGE for word in words if word):
+        latin = re.sub(r"[^\w\s-]", " ", ascii_only.lower(), flags=re.ASCII)
+        slug = re.sub(r"[\s_]+", "-", latin).strip("-")
+        if slug:
+            return slug[:max_length].rstrip("-") or "story"
+
+    slug = "-".join(words)
+    slug = re.sub(r"-+", "-", slug).strip("-")
+    if len(slug) > max_length:
+        digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:10]
+        prefix = slug[: max_length - 12].rstrip("-")
+        slug = f"{prefix}-{digest}" if prefix else f"story-{digest}"
     return slug[:max_length].rstrip("-") or "story"
 
 
@@ -185,9 +229,99 @@ async def unique_cluster_slug(session: AsyncSession, base_title: str) -> str:
     candidate = base
     suffix = 2
     while await session.scalar(select(Cluster.id).where(Cluster.slug == candidate)):
+        if suffix > 50:
+            digest = hashlib.sha256(f"{base_title}:{suffix}".encode("utf-8")).hexdigest()[:10]
+            candidate = f"{base[:60].rstrip('-')}-{digest}"
+            if not await session.scalar(select(Cluster.id).where(Cluster.slug == candidate)):
+                return candidate
         candidate = f"{base}-{suffix}"
         suffix += 1
     return candidate
+
+
+_MATCH_CLUSTER_LIMIT = 200
+_MATCH_ARTICLE_LIMIT = 400
+_URL_LOOKUP_CHUNK = 400
+_FEED_URL_MAX = 2048
+
+
+@dataclass
+class ClusterMatchIndex:
+    """One snapshot of recent headlines, reused for every new item in a pull."""
+
+    clusters: list[tuple[int, str]]
+    articles: list[tuple[int, str]]
+    objects: dict[int, Cluster] = field(default_factory=dict)
+
+    def match_id(self, title: str) -> int | None:
+        best_id: int | None = None
+        best_score = CLUSTER_SIMILARITY_THRESHOLD
+        for cluster_id, cluster_title in self.clusters:
+            score = headline_match_score(title, cluster_title)
+            if score > best_score:
+                best_score = score
+                best_id = cluster_id
+        for cluster_id, article_title in self.articles:
+            score = headline_match_score(title, article_title)
+            if score > best_score:
+                best_score = score
+                best_id = cluster_id
+        return best_id
+
+    async def resolve(self, session: AsyncSession, title: str) -> Cluster | None:
+        cluster_id = self.match_id(title)
+        if cluster_id is None:
+            return None
+        cached = self.objects.get(cluster_id)
+        if cached is not None:
+            return cached
+        cluster = await session.get(Cluster, cluster_id)
+        if cluster is not None:
+            self.objects[cluster_id] = cluster
+        return cluster
+
+    def remember_cluster(self, cluster: Cluster) -> None:
+        self.objects[cluster.id] = cluster
+        updated: list[tuple[int, str]] = []
+        found = False
+        for cluster_id, title in self.clusters:
+            if cluster_id == cluster.id:
+                updated.append((cluster_id, cluster.title))
+                found = True
+            else:
+                updated.append((cluster_id, title))
+        if not found:
+            updated.append((cluster.id, cluster.title))
+        self.clusters = updated
+
+    def remember_article(self, cluster_id: int, title: str) -> None:
+        self.articles.append((cluster_id, title))
+
+
+async def load_cluster_match_index(session: AsyncSession, since: datetime) -> ClusterMatchIndex:
+    cluster_rows = (
+        await session.execute(
+            select(Cluster.id, Cluster.title)
+            .where(Cluster.created_at >= since)
+            .order_by(Cluster.created_at.desc())
+            .limit(_MATCH_CLUSTER_LIMIT)
+        )
+    ).all()
+    article_rows = (
+        await session.execute(
+            select(Article.cluster_id, Article.title)
+            .join(Cluster, Article.cluster_id == Cluster.id)
+            .where(Cluster.created_at >= since)
+            .order_by(Article.published_at.desc().nulls_last(), Article.id.desc())
+            .limit(_MATCH_ARTICLE_LIMIT)
+        )
+    ).all()
+    return ClusterMatchIndex(
+        clusters=[(cluster_id, title) for cluster_id, title in cluster_rows],
+        articles=[
+            (cluster_id, title) for cluster_id, title in article_rows if cluster_id is not None
+        ],
+    )
 
 
 async def find_matching_cluster(
@@ -196,23 +330,9 @@ async def find_matching_cluster(
     *,
     since: datetime,
 ) -> Cluster | None:
-    result = await session.execute(
-        select(Cluster)
-        .options(selectinload(Cluster.articles))
-        .where(Cluster.created_at >= since)
-        .order_by(Cluster.created_at.desc())
-        .limit(200)
-        .execution_options(populate_existing=True)
-    )
-    best: Cluster | None = None
-    best_score = CLUSTER_SIMILARITY_THRESHOLD
-    for cluster in result.scalars():
-        for article in cluster.articles:
-            score = headline_match_score(title, article.title)
-            if score > best_score:
-                best_score = score
-                best = cluster
-    return best
+    """Match against one loaded snapshot of recent cluster and article headlines."""
+    index = await load_cluster_match_index(session, since)
+    return await index.resolve(session, title)
 
 
 def _clusters_share_story(left: Cluster, right: Cluster) -> bool:
@@ -290,16 +410,31 @@ async def merge_cross_language_clusters(session: AsyncSession, since: datetime) 
     await session.flush()
 
 
-async def _freeze_social_preview(article: Article, *, rss_image_url: str | None) -> None:
+async def _freeze_social_preview(
+    article: Article,
+    *,
+    rss_image_url: str | None,
+    fetch_page: bool,
+) -> None:
     """Snapshot the share card once. A later edit must not replace it."""
     if article.social_preview_captured_at is not None:
         return
-    frozen = await load_frozen_preview(
-        article.url,
-        headline=article.title,
-        excerpt=article.excerpt,
-        rss_image_url=rss_image_url,
-    )
+    if fetch_page:
+        frozen = await load_frozen_preview(
+            article.url,
+            headline=article.title,
+            excerpt=article.excerpt,
+            rss_image_url=rss_image_url,
+        )
+    else:
+        from app.services.social_preview import freeze_social_preview
+
+        frozen = freeze_social_preview(
+            headline=article.title,
+            excerpt=article.excerpt,
+            rss_image_url=rss_image_url,
+            html=None,
+        )
     article.social_preview_title = frozen.title
     article.social_preview_description = frozen.description
     article.social_preview_image_url = frozen.image_url
@@ -363,6 +498,64 @@ def _apply_item_fields(
         article.availability_status = "ok"
 
 
+async def _articles_by_url(session: AsyncSession, urls: list[str]) -> dict[str, Article]:
+    found: dict[str, Article] = {}
+    unique = list(dict.fromkeys(url for url in urls if url))
+    for start in range(0, len(unique), _URL_LOOKUP_CHUNK):
+        chunk = unique[start : start + _URL_LOOKUP_CHUNK]
+        rows = (
+            await session.scalars(
+                select(Article).options(selectinload(Article.cluster)).where(Article.url.in_(chunk))
+            )
+        ).all()
+        for article in rows:
+            found[article.url] = article
+    return found
+
+
+async def _load_feed_validators(
+    session: AsyncSession,
+    urls: list[str],
+) -> dict[str, tuple[str | None, str | None]]:
+    usable = list(dict.fromkeys(url for url in urls if url and len(url) <= _FEED_URL_MAX))
+    found: dict[str, tuple[str | None, str | None]] = {}
+    for start in range(0, len(usable), _URL_LOOKUP_CHUNK):
+        chunk = usable[start : start + _URL_LOOKUP_CHUNK]
+        rows = (
+            await session.scalars(select(FeedPullCache).where(FeedPullCache.feed_url.in_(chunk)))
+        ).all()
+        for row in rows:
+            found[row.feed_url] = (row.etag, row.last_modified)
+    return found
+
+
+async def _store_feed_validators(
+    session: AsyncSession,
+    feed_url: str,
+    etag: str | None,
+    last_modified: str | None,
+) -> None:
+    if len(feed_url) > _FEED_URL_MAX:
+        return
+    existing = await session.get(FeedPullCache, feed_url)
+    now = datetime.now(timezone.utc)
+    if existing is None:
+        if not etag and not last_modified:
+            return
+        session.add(
+            FeedPullCache(
+                feed_url=feed_url,
+                etag=etag,
+                last_modified=last_modified,
+                updated_at=now,
+            )
+        )
+        return
+    existing.etag = etag
+    existing.last_modified = last_modified
+    existing.updated_at = now
+
+
 async def persist_feed_items(
     session: AsyncSession,
     source: Source,
@@ -370,13 +563,24 @@ async def persist_feed_items(
     result: IngestResult,
     *,
     ingest_feed_url: str | None = None,
+    check_availability: bool = False,
+    fetch_social_preview_page: bool = False,
+    match_index: ClusterMatchIndex | None = None,
 ) -> None:
     since = datetime.now(timezone.utc) - timedelta(hours=CLUSTER_LOOKBACK_HOURS)
-
-    for index, item in enumerate(items):
+    prepared: list[tuple[ParsedFeedItem, str]] = []
+    for item in items:
         clean_title = normalize_article_title(item.title)
-        if not clean_title:
-            continue
+        if clean_title:
+            prepared.append((item, clean_title))
+    if not prepared:
+        return
+
+    by_url = await _articles_by_url(session, [item.url for item, _title in prepared])
+    if match_index is None:
+        match_index = await load_cluster_match_index(session, since)
+
+    for index, (item, clean_title) in enumerate(prepared):
         now = datetime.now(timezone.utc)
         topic_guess = infer_story_topic(
             title=clean_title,
@@ -385,8 +589,13 @@ async def persist_feed_items(
             feed_url=ingest_feed_url,
         )
 
-        existing = await session.scalar(select(Article).where(Article.url == item.url))
+        existing = by_url.get(item.url)
         if existing is not None:
+            title_changed = normalize_article_title(existing.title) != clean_title
+            excerpt_changed = bool(item.excerpt) and item.excerpt != existing.excerpt
+            if not title_changed and not excerpt_changed:
+                result.articles_skipped_duplicate += 1
+                continue
             if item.excerpt and item.excerpt != existing.excerpt:
                 await note_article_excerpt(session, existing, existing.excerpt)
                 existing.excerpt = item.excerpt
@@ -403,26 +612,41 @@ async def persist_feed_items(
             if existing.cluster is not None:
                 _touch_cluster(existing.cluster, at=now)
                 apply_topic_to_cluster(existing.cluster, topic_guess)
-            if revised or index % 25 == 0:
+            if check_availability and (revised or index % 25 == 0):
                 await refresh_article_availability(existing)
             continue
 
-        cluster = await find_matching_cluster(session, clean_title, since=since)
+        cluster = await match_index.resolve(session, clean_title)
         if cluster is None:
-            slug = await unique_cluster_slug(session, clean_title)
-            cluster = Cluster(
-                slug=slug,
-                title=clean_title,
-                topic_id=topic_guess.topic_id,
-                category=topic_guess.category,
-                category_bn=topic_guess.category_bn,
-                created_at=now,
-                updated_at=now,
-                last_article_at=now,
-            )
-            session.add(cluster)
-            await session.flush()
-            result.clusters_created += 1
+            cluster = None
+            for attempt in range(6):
+                slug = await unique_cluster_slug(session, clean_title)
+                if attempt:
+                    digest = hashlib.sha256(f"{slug}:{attempt}".encode()).hexdigest()[:8]
+                    slug = f"{slug[:70].rstrip('-')}-{digest}"
+                candidate = Cluster(
+                    slug=slug,
+                    title=clean_title,
+                    topic_id=topic_guess.topic_id,
+                    category=topic_guess.category,
+                    category_bn=topic_guess.category_bn,
+                    created_at=now,
+                    updated_at=now,
+                    last_article_at=now,
+                )
+                try:
+                    async with session.begin_nested():
+                        session.add(candidate)
+                        await session.flush()
+                except IntegrityError:
+                    continue
+                cluster = candidate
+                result.clusters_created += 1
+                match_index.remember_cluster(cluster)
+                break
+            if cluster is None:
+                result.errors.append(f"Could not store a cluster for: {clean_title[:80]}")
+                continue
         else:
             result.clusters_updated += 1
             bangla_title = prefer_bangla_title(cluster.title, clean_title)
@@ -430,6 +654,7 @@ async def persist_feed_items(
                 cluster.title = bangla_title
             apply_topic_to_cluster(cluster, topic_guess)
             _touch_cluster(cluster, at=now)
+            match_index.remember_cluster(cluster)
 
         article = Article(
             source_id=source.id,
@@ -448,36 +673,128 @@ async def persist_feed_items(
         if item.excerpt:
             await note_article_excerpt(session, article, item.excerpt)
         await note_article_title(session, article, clean_title)
-        await _freeze_social_preview(article, rss_image_url=item.image_url)
+        await _freeze_social_preview(
+            article,
+            rss_image_url=item.image_url,
+            fetch_page=fetch_social_preview_page,
+        )
         await _note_correction(article, clean_title, item.excerpt, fetch_page=False)
         result.articles_created += 1
+        by_url[item.url] = article
+        match_index.remember_article(cluster.id, clean_title)
         await session.flush()
 
         if await maybe_refresh_cluster_summary(session, cluster):
             result.clusters_updated += 1
 
-    await merge_cross_language_clusters(session, since)
+
+async def _begin_ingest_transaction(session: AsyncSession) -> None:
+    await session.execute(text(f"SET LOCAL statement_timeout TO '{INGEST_STATEMENT_TIMEOUT}'"))
 
 
-async def ingest_source(session: AsyncSession, source: Source, result: IngestResult) -> None:
+def _append_source_outcome(
+    result: IngestResult,
+    source: Source,
+    *,
+    status: str,
+    articles_created: int = 0,
+    error: str | None = None,
+) -> None:
+    result.source_outcomes.append(
+        IngestSourceOutcomeRow(
+            source_id=source.id,
+            name=source.name,
+            status=status,
+            articles_created=articles_created,
+            error=error,
+        )
+    )
+
+
+async def ingest_source(
+    session: AsyncSession,
+    source: Source,
+    result: IngestResult,
+    *,
+    merge_after: bool = True,
+    prefetched: list[FeedFetchOutcome] | None = None,
+    match_index: ClusterMatchIndex | None = None,
+) -> None:
     if not source_uses_rss_pull(source):
         return
 
+    since = datetime.now(timezone.utc) - timedelta(hours=CLUSTER_LOOKBACK_HOURS)
+    created_before = result.articles_created
     result.sources_processed += 1
-    for feed_url in feed_urls_for_source(source):
-        try:
-            items = await fetch_feed_items(feed_url)
-        except Exception as exc:  # noqa: BLE001 — collect per-feed errors and continue
-            message = f"{source.name} ({feed_url}): {exc}"
+    feed_urls = feed_urls_for_source(source)
+
+    if prefetched is None:
+        validators = await _load_feed_validators(session, feed_urls)
+        await session.commit()
+        prefetched = await fetch_feeds_politely(
+            [
+                FeedJob(source_id=source.id, source_name=source.name, feed_url=feed_url)
+                for feed_url in feed_urls
+            ],
+            validators,
+        )
+        await _begin_ingest_transaction(session)
+
+    if match_index is None:
+        match_index = await load_cluster_match_index(session, since)
+
+    by_feed = {(item.source_id, item.feed_url): item for item in prefetched}
+    feed_errors = 0
+    last_error: str | None = None
+
+    for feed_url in feed_urls:
+        outcome = by_feed.get((source.id, feed_url))
+        if outcome is None:
+            message = f"{source.name} ({feed_url}): missing fetch result"
             logger.warning("RSS fetch failed: %s", message)
             result.errors.append(message)
+            feed_errors += 1
+            last_error = message
+            continue
+        if outcome.error:
+            logger.warning("RSS fetch failed: %s", outcome.error)
+            result.errors.append(outcome.error)
+            feed_errors += 1
+            last_error = outcome.error
+            continue
+        if outcome.not_modified:
+            result.feeds_not_modified += 1
+            logger.info("Feed unchanged: %s", feed_url)
             continue
 
-        result.articles_fetched += len(items)
-        await persist_feed_items(session, source, items, result, ingest_feed_url=feed_url)
+        result.articles_fetched += len(outcome.items)
+        await persist_feed_items(
+            session,
+            source,
+            outcome.items,
+            result,
+            ingest_feed_url=feed_url,
+            match_index=match_index,
+        )
+        await _store_feed_validators(session, feed_url, outcome.etag, outcome.last_modified)
+
+    if merge_after:
+        await merge_cross_language_clusters(session, since)
+    articles_created = result.articles_created - created_before
+    if feed_urls and feed_errors >= len(feed_urls):
+        _append_source_outcome(
+            result,
+            source,
+            status="failed",
+            articles_created=articles_created,
+            error=last_error,
+        )
+    else:
+        _append_source_outcome(result, source, status="success", articles_created=articles_created)
 
 
 async def run_rss_ingest_for_source(session: AsyncSession, source_id: int) -> IngestResult:
+    await _begin_ingest_transaction(session)
     result = IngestResult()
     source = await session.get(Source, source_id)
     if source is None:
@@ -493,16 +810,104 @@ async def run_rss_ingest_for_source(session: AsyncSession, source_id: int) -> In
     return result
 
 
-async def run_rss_ingest(session: AsyncSession) -> IngestResult:
+async def run_rss_ingest(
+    session: AsyncSession,
+    *,
+    on_source_finished: Callable[[IngestResult, int, int], None] | None = None,
+) -> IngestResult:
     result = IngestResult()
+    await _begin_ingest_transaction(session)
     await ensure_sources_seeded(session)
     await session.flush()
 
-    sources = (
-        await session.execute(select(Source).where(Source.disabled.is_(False)).order_by(Source.name))
-    ).scalars().all()
-    for source in sources:
-        await ingest_source(session, source, result)
-
+    sources = list(
+        (
+            await session.scalars(
+                select(Source).where(Source.disabled.is_(False)).order_by(Source.name)
+            )
+        ).all()
+    )
+    since = datetime.now(timezone.utc) - timedelta(hours=CLUSTER_LOOKBACK_HOURS)
+    jobs = [
+        FeedJob(source_id=source.id, source_name=source.name, feed_url=feed_url)
+        for source in sources
+        if source_uses_rss_pull(source)
+        for feed_url in feed_urls_for_source(source)
+    ]
+    validators = await _load_feed_validators(session, [job.feed_url for job in jobs])
+    match_index = await load_cluster_match_index(session, since)
     await session.commit()
+
+    fetched = await fetch_feeds_politely(jobs, validators)
+    by_source: dict[int, list[FeedFetchOutcome]] = {}
+    for outcome in fetched:
+        by_source.setdefault(outcome.source_id, []).append(outcome)
+
+    total = len(sources)
+    done = 0
+    for source in sources:
+        source_name = source.name
+        source_id = source.id
+        await _begin_ingest_transaction(session)
+        if not source_uses_rss_pull(source):
+            _append_source_outcome(
+                result,
+                source,
+                status="skipped",
+                error="File-import or placeholder feed — use admin upload or set live RSS.",
+            )
+        else:
+            try:
+                await ingest_source(
+                    session,
+                    source,
+                    result,
+                    merge_after=False,
+                    prefetched=by_source.get(source_id, []),
+                    match_index=match_index,
+                )
+            except Exception as exc:  # noqa: BLE001 — continue other outlets after one failure
+                logger.exception("Ingest failed for source %s", source_name)
+                await session.rollback()
+                await _begin_ingest_transaction(session)
+                match_index = await load_cluster_match_index(session, since)
+                message = f"{source_name}: {exc}"
+                result.errors.append(message)
+                result.source_outcomes.append(
+                    IngestSourceOutcomeRow(
+                        source_id=source_id,
+                        name=source_name,
+                        status="failed",
+                        error=str(exc),
+                    )
+                )
+        done += 1
+        if on_source_finished is not None:
+            on_source_finished(result, done, total)
+        try:
+            await session.commit()
+        except Exception as exc:
+            logger.exception("Ingest commit failed after %s", source_name)
+            await session.rollback()
+            await _begin_ingest_transaction(session)
+            match_index = await load_cluster_match_index(session, since)
+            await session.commit()
+            result.errors.append(f"{source_name} (commit): {exc}")
+            result.source_outcomes.append(
+                IngestSourceOutcomeRow(
+                    source_id=source_id,
+                    name=source_name,
+                    status="failed",
+                    error=str(exc),
+                )
+            )
+
+    try:
+        await _begin_ingest_transaction(session)
+        await merge_cross_language_clusters(session, since)
+        await session.commit()
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("Cross-language cluster merge failed")
+        await session.rollback()
+        result.errors.append(f"Cross-language merge: {exc}")
     return result

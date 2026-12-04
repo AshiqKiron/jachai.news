@@ -1,0 +1,1 @@
+CREATE INDEX IF NOT EXISTS clusters_created_at_idx ON clusters (created_at DESC);

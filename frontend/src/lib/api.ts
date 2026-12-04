@@ -100,8 +100,9 @@ export function fetchArticles(limit = 12, sourceId?: number) {
   return apiGet<{ items: Article[]; total: number }>(`/articles?${params.toString()}`);
 }
 
-export function fetchClusters(limit = 12) {
-  return apiGet<{ items: Cluster[]; total: number }>(`/clusters?limit=${limit}`);
+export function fetchClusters(limit = 12, offset = 0) {
+  const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  return apiGet<{ items: Cluster[]; total: number }>(`/clusters?${params.toString()}`);
 }
 
 export function fetchRumors(limit = 12) {
@@ -122,10 +123,15 @@ export async function tryFetchClusterBySlug(slug: string): Promise<ClusterDetail
 export async function fetchArticlesFeed(
   limit = 12,
   sourceId?: number,
+  offset = 0,
+  timeoutMs = API_LISTING_TIMEOUT_MS,
 ): Promise<{ items: Article[]; total: number; fromApi: boolean }> {
-  const params = new URLSearchParams({ limit: String(limit) });
+  const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
   if (sourceId !== undefined) params.set("source_id", String(sourceId));
-  const data = await tryApiGet<{ items: Article[]; total: number }>(`/articles?${params.toString()}`);
+  const data = await tryApiGet<{ items: Article[]; total: number }>(
+    `/articles?${params.toString()}`,
+    timeoutMs,
+  );
   if (!data) return { items: [], total: 0, fromApi: false };
   return { items: data.items ?? [], total: data.total ?? 0, fromApi: true };
 }

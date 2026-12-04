@@ -6,6 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "reac
 
 import { HomeArchiveLink, HomeStoriesSectionTitle } from "@/components/HomeArchiveLink";
 import { HomeTopicFilter } from "@/components/HomeTopicFilter";
+import { LoadMoreButton } from "@/components/LoadMoreButton";
 import { PaywallModal } from "@/components/PaywallModal";
 import { StoryFeedCard } from "@/components/StoryFeedCard";
 import {
@@ -66,11 +67,16 @@ export function HomeStoryGridClient() {
   const [proKnown, setProKnown] = useState(false);
   const [followedSlugs, setFollowedSlugs] = useState<string[]>([]);
   const [paywallOpen, setPaywallOpen] = useState(false);
+  const [feedTotal, setFeedTotal] = useState<number | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState(false);
 
   useLayoutEffect(() => {
     const cached = readTopStoriesCache();
     if (cached?.stories.length) {
       setStories(cached.stories);
+      if (typeof cached.total === "number") setFeedTotal(cached.total);
     }
     setFollowedSlugs(readFollowedStorySlugs());
   }, []);
@@ -90,15 +96,21 @@ export function HomeStoryGridClient() {
 
   useEffect(() => {
     const cached = readTopStoriesCache();
-    if (cached && isTopStoriesCacheFresh(cached.fetchedAt)) {
+    if (
+      cached &&
+      isTopStoriesCacheFresh(cached.fetchedAt) &&
+      cached.stories.length >= HOME_TOP_STORIES_LIMIT &&
+      typeof cached.total === "number"
+    ) {
       return;
     }
 
     let cancelled = false;
+    setRefreshing(true);
 
     void (async () => {
       try {
-        const response = await fetch(`/api/feed/top?limit=${HOME_TOP_STORIES_LIMIT}`, {
+        const response = await fetch(`/api/feed/top?limit=${HOME_TOP_STORIES_LIMIT}&offset=0`, {
           headers: cached?.fingerprint
             ? { "If-None-Match": etagFromContentFingerprint(cached.fingerprint) }
             : undefined,
@@ -108,18 +120,20 @@ export function HomeStoryGridClient() {
 
         if (response.status === 304) {
           if (cached) {
-            writeTopStoriesCache(cached.stories);
+            writeTopStoriesCache(cached.stories, cached.total);
+            if (typeof cached.total === "number") setFeedTotal(cached.total);
           }
           return;
         }
 
         if (!response.ok) return;
 
-        const payload = (await response.json()) as { stories?: Story[] };
+        const payload = (await response.json()) as { stories?: Story[]; total?: number };
         if (cancelled || !payload.stories?.length) return;
 
         const merged = cached ? mergeStoryLists(cached.stories, payload.stories) : payload.stories;
-        writeTopStoriesCache(merged);
+        writeTopStoriesCache(merged, payload.total);
+        if (typeof payload.total === "number") setFeedTotal(payload.total);
         setStories((prev) => {
           if (prev.length === merged.length && prev.every((s, i) => s.slug === merged[i]?.slug)) {
             const same = prev.every((s, i) => {
@@ -132,6 +146,8 @@ export function HomeStoryGridClient() {
         });
       } catch {
         /* keep demo / cached feed */
+      } finally {
+        if (!cancelled) setRefreshing(false);
       }
     })();
 
@@ -170,6 +186,43 @@ export function HomeStoryGridClient() {
   );
 
   const followedSet = useMemo(() => new Set(followedSlugs), [followedSlugs]);
+
+  const canLoadMore =
+    !refreshing &&
+    (feedTotal === null ? stories.length >= HOME_TOP_STORIES_LIMIT : stories.length < feedTotal);
+
+  const loadMore = useCallback(async () => {
+    if (loadingMore || refreshing) return;
+    setLoadingMore(true);
+    setLoadMoreError(false);
+    try {
+      const response = await fetch(
+        `/api/feed/top?limit=${HOME_TOP_STORIES_LIMIT}&offset=${stories.length}`,
+      );
+      if (!response.ok) {
+        setLoadMoreError(true);
+        return;
+      }
+      const payload = (await response.json()) as { stories?: Story[]; total?: number; fromApi?: boolean };
+      if (payload.fromApi === false) {
+        setLoadMoreError(true);
+        return;
+      }
+      const incoming = payload.stories ?? [];
+      const seen = new Set(stories.map((story) => story.slug));
+      const extra = incoming.filter((story) => !seen.has(story.slug));
+      if (incoming.length === 0 || extra.length === 0) {
+        setFeedTotal(stories.length);
+        return;
+      }
+      setStories((current) => [...current, ...extra]);
+      if (typeof payload.total === "number") setFeedTotal(payload.total);
+    } catch {
+      setLoadMoreError(true);
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [loadingMore, refreshing, stories]);
 
   const handleToggleFollow = useCallback(
     (slug: string) => {
@@ -269,6 +322,10 @@ export function HomeStoryGridClient() {
               No stories in this topic yet.{" "}
               <span className="font-bengali">এই টপিকে এখনো কোনো খবর নেই।</span>
             </p>
+          ) : null}
+          {canLoadMore ? <LoadMoreButton pending={loadingMore} onClick={() => void loadMore()} /> : null}
+          {loadMoreError ? (
+            <p className="mt-2 text-center text-sm text-zinc-500">Couldn&apos;t load more stories.</p>
           ) : null}
         </div>
       </div>

@@ -163,16 +163,29 @@ def _entry_body_text(entry: Any, excerpt: str | None) -> str | None:
     return strip_html_to_text(excerpt)
 
 
-async def fetch_feed_items(feed_url: str) -> list[ParsedFeedItem]:
-    async with httpx.AsyncClient(
-        timeout=settings.rss_fetch_timeout_seconds,
-        follow_redirects=True,
-        headers=_FEED_REQUEST_HEADERS,
-    ) as client:
-        response = await client.get(feed_url)
-        response.raise_for_status()
-        parsed = feedparser.parse(response.text)
+@dataclass
+class FeedFetchResult:
+    items: list[ParsedFeedItem]
+    not_modified: bool
+    etag: str | None
+    last_modified: str | None
 
+
+def _conditional_headers(
+    *,
+    etag: str | None,
+    last_modified: str | None,
+) -> dict[str, str]:
+    headers = dict(_FEED_REQUEST_HEADERS)
+    if etag:
+        headers["If-None-Match"] = etag
+    if last_modified:
+        headers["If-Modified-Since"] = last_modified
+    return headers
+
+
+def _parse_feed_body(body: str) -> list[ParsedFeedItem]:
+    parsed = feedparser.parse(body)
     items: list[ParsedFeedItem] = []
     for entry in parsed.entries:
         link = getattr(entry, "link", None)
@@ -206,3 +219,48 @@ async def fetch_feed_items(feed_url: str) -> list[ParsedFeedItem]:
             )
         )
     return items
+
+
+async def fetch_feed(
+    feed_url: str,
+    *,
+    etag: str | None = None,
+    last_modified: str | None = None,
+    client: httpx.AsyncClient | None = None,
+) -> FeedFetchResult:
+    """GET one feed. A stored ETag or Last-Modified is sent so an unchanged feed returns 304.
+
+    Article HTML is not downloaded here — only the feed document.
+    """
+    owns_client = client is None
+    http = client or httpx.AsyncClient(
+        timeout=settings.rss_fetch_timeout_seconds,
+        follow_redirects=True,
+    )
+    try:
+        response = await http.get(
+            feed_url,
+            headers=_conditional_headers(etag=etag, last_modified=last_modified),
+        )
+        if response.status_code == 304:
+            return FeedFetchResult(
+                items=[],
+                not_modified=True,
+                etag=response.headers.get("ETag") or etag,
+                last_modified=response.headers.get("Last-Modified") or last_modified,
+            )
+        response.raise_for_status()
+        return FeedFetchResult(
+            items=_parse_feed_body(response.text),
+            not_modified=False,
+            etag=response.headers.get("ETag"),
+            last_modified=response.headers.get("Last-Modified"),
+        )
+    finally:
+        if owns_client:
+            await http.aclose()
+
+
+async def fetch_feed_items(feed_url: str) -> list[ParsedFeedItem]:
+    fetched = await fetch_feed(feed_url)
+    return fetched.items

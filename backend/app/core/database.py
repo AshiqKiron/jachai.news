@@ -28,6 +28,8 @@ def _create_engine():
             connect_args={
                 "statement_cache_size": 0,
                 "ssl": _supabase_ssl_context(),
+                # Supabase pooler default is short; ingest sets LOCAL too, but this avoids 8s surprises.
+                "server_settings": {"statement_timeout": "180s"},
             },
         )
     return create_async_engine(

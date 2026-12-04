@@ -11,9 +11,9 @@
     "worker:backend": "cd backend && celery -A app.workers.celery_app worker -Q ingest,verification -l info",
     "worker:beat": "cd backend && celery -A app.workers.celery_app beat -l info",
     "worker:verification": "cd backend && celery -A app.workers.celery_app worker -Q verification -l info",
-    "stack:up": "docker compose up --build",
-    "stack:up:supabase": "docker compose -f docker-compose.supabase.yml up --build",
-    "stack:down": "docker compose down",
+    "stack:up": "docker compose -f docker/docker-compose.yml up --build",
+    "stack:up:supabase": "docker compose -f docker/docker-compose.supabase.yml up --build",
+    "stack:down": "docker compose -f docker/docker-compose.yml down",
     "setup:supabase": "node scripts/setup-supabase-env.mjs"
   }
 }
