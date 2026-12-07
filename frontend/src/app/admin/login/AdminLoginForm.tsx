@@ -8,8 +8,9 @@ import { adminSurfacePath } from "@/lib/admin-host";
 import { postAdminRoute } from "@/lib/admin-proxy-client";
 import { safeAuthRedirectPath, validateAdminSignInCredentials } from "@/lib/auth-input";
 
-const AUTO_SIGN_IN_USERNAME = "kiron";
-const AUTO_SIGN_IN_PASSWORD = "kiron1234";
+const devAdminDefaults = process.env.NODE_ENV !== "production";
+const AUTO_SIGN_IN_USERNAME = devAdminDefaults ? "kiron" : "";
+const AUTO_SIGN_IN_PASSWORD = devAdminDefaults ? "kiron1234" : "";
 
 export function AdminLoginForm() {
   const router = useRouter();
@@ -49,6 +50,7 @@ export function AdminLoginForm() {
   );
 
   useEffect(() => {
+    if (!devAdminDefaults) return;
     if (autoSignInAttempted.current) return;
     autoSignInAttempted.current = true;
     void signIn(AUTO_SIGN_IN_USERNAME, AUTO_SIGN_IN_PASSWORD);

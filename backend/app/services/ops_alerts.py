@@ -8,6 +8,7 @@ from typing import Literal
 import httpx
 
 from app.core.config import settings
+from app.core.database_url import redact_secrets
 from app.services.rss_ingestion import IngestResult
 
 logger = logging.getLogger(__name__)
@@ -99,7 +100,9 @@ async def notify_ingest_finished(result: IngestResult, *, channel: str = "api") 
 
 async def notify_ingest_failed(exc: BaseException, *, channel: str = "api") -> None:
     await ping_healthcheck("fail")
-    await send_telegram_message_async(f"🚨 RSS ingest crashed ({channel}): {type(exc).__name__}: {exc}")
+    await send_telegram_message_async(
+        f"🚨 RSS ingest crashed ({channel}): {type(exc).__name__}: {redact_secrets(str(exc))}"
+    )
 
 
 async def notify_ingest_started(*, channel: str = "cli") -> None:

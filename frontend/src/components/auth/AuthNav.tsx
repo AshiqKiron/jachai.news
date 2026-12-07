@@ -41,6 +41,9 @@ function ChevronDownIcon({ className, open }: { className?: string; open?: boole
 const signUpButtonClass =
   "rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-white hover:bg-accent-dark hover:text-white md:px-4 md:py-2 md:text-sm dark:text-black dark:hover:text-black";
 
+const proCtaButtonClass =
+  "pro-cta rounded-lg px-3 py-1.5 text-xs font-medium md:px-4 md:py-2 md:text-sm";
+
 const authMenuPanelClass =
   "absolute right-0 top-full z-50 mt-1 min-w-[10.5rem] overflow-hidden rounded-lg border border-zinc-200 bg-white shadow-lg dark:border-neutral-600 dark:bg-neutral-900";
 
@@ -176,13 +179,13 @@ export function AuthNav() {
   return (
     <div ref={menuRef} className="relative">
       <div className="flex items-stretch">
-        <Link href="/pro" className={`${signUpButtonClass} rounded-r-none pr-2 md:pr-3`}>
+        <Link href="/pro" className={`${proCtaButtonClass} rounded-r-none pr-2 md:pr-3`}>
           Go Pro
         </Link>
         <button
           type="button"
           onClick={() => setMenuOpen((open) => !open)}
-          className={`${signUpButtonClass} flex items-center rounded-l-none border-l border-white/20 px-2 md:px-2.5`}
+          className={`${proCtaButtonClass} flex items-center rounded-l-none border-l border-white/25 px-2 md:px-2.5`}
           aria-expanded={menuOpen}
           aria-haspopup="menu"
           aria-label={menuOpen ? "Close menu" : "Open menu"}

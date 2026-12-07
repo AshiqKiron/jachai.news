@@ -15,7 +15,7 @@ export default async function ProfilePage() {
   const displayName = pro.displayName ?? "khatinews reader";
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="dashboard-measure">
       <p className="mb-6 text-sm text-zinc-500">
         <Link href="/" className="text-accent hover:underline">
           Home

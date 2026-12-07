@@ -34,13 +34,13 @@ export type StoryShareCard = {
   accent: string;
   kickerBn: string;
   kickerEn: string;
-  /** English count sentence. Free cards stop here, plus {@link countBn}. */
+  /** English count sentence. Free reveal cards stop here, plus {@link countBn}. */
   countEn: string;
-  /** Bangla count sentence, the second line of the same fact. */
+  /** Bangla count sentence, or the walk-back sentence on a walk-back card. */
   countBn: string;
   /** Names list outlets. Quotes draw {@link StoryShareCardLine.text} as a quoted line. */
   lineStyle: "names" | "quotes";
-  /** Pro only. Empty on the public card. */
+  /** Owner names and quoted lines stay off the public card. A walk-back card may name the outlet. */
   lines: StoryShareCardLine[];
 };
 
@@ -111,8 +111,8 @@ function walkbackCard(line: WalkbackSentence): StoryShareCard {
   return {
     kind: "walkback",
     accent: WALKBACK_ACCENT,
-    kickerBn: "শিরোনামের নিচের বাক্য",
-    kickerEn: "The line under the headline",
+    kickerBn: "শেয়ার কার্ড",
+    kickerEn: "",
     countEn: "",
     countBn: truncate(line.sentence, 220),
     lineStyle: "quotes",
@@ -198,9 +198,10 @@ export function pickSharpestRevealKind(articles: ArticleWithSource[]): StoryReve
 
 /**
  * Square share card for one story.
- * Pro cards lead with the buried walk-back, so a share carries that sentence.
- * Free cards keep the count (both sentences). Pro cards without a walk-back add
- * names or quoted lines. When no reveal fires, the card is the khatinews mark.
+ * Every card leads with the buried walk-back when one exists, so a share
+ * carries that sentence for free readers and Pro.
+ * Pro cards without a walk-back add names or quoted lines. Free cards keep
+ * the count. When no reveal fires, the card is the khatinews mark.
  */
 export function buildStoryShareCard(story: Story, includeProDetail: boolean): StoryShareCard {
   const articles = enrichArticles(story);
@@ -211,7 +212,7 @@ export function buildStoryShareCard(story: Story, includeProDetail: boolean): St
       excerpt: article.excerpt,
     })),
   );
-  if (walkback && includeProDetail) {
+  if (walkback) {
     return walkbackCard(walkback);
   }
 

@@ -15,6 +15,19 @@ export type StartAdminIngestResult =
   | { kind: "queued"; accepted: IngestAccepted }
   | { kind: "completed"; result: IngestResponse };
 
+export async function fetchActiveAdminIngestJob(): Promise<IngestJobStatus | null> {
+  const response = await fetch(`${API_BASE}/ingest/jobs/current`, {
+    headers: ingestHeaders(),
+    cache: "no-store",
+  });
+  if (response.status === 204) return null;
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(parseApiErrorBody(detail, `Ingest status failed (${response.status})`));
+  }
+  return (await response.json()) as IngestJobStatus;
+}
+
 export async function fetchAdminIngestJobStatus(jobId: string): Promise<IngestJobStatus> {
   const response = await fetch(`${API_BASE}/ingest/jobs/${jobId}`, {
     headers: ingestHeaders(),

@@ -43,14 +43,32 @@ function timingSafeEqualHex(a: string, b: string): boolean {
 const DEFAULT_LEGACY_ADMIN_USERNAME = "kiron";
 const DEFAULT_LEGACY_ADMIN_PASSWORD = "kiron1234";
 
+function devLegacyDefaultsAllowed(): boolean {
+  return process.env.NODE_ENV !== "production";
+}
+
+function timingSafeEqualString(leftValue: string, rightValue: string): boolean {
+  const encoder = new TextEncoder();
+  const left = encoder.encode(leftValue);
+  const right = encoder.encode(rightValue);
+  const length = Math.max(left.length, right.length, 1);
+  let mismatch = left.length === right.length ? 0 : 1;
+  for (let index = 0; index < length; index += 1) {
+    mismatch |= (left[index] ?? 0) ^ (right[index] ?? 0);
+  }
+  return mismatch === 0;
+}
+
 export function legacyAdminUsername(): string {
   const fromEnv = process.env.ADMIN_USERNAME?.trim();
-  return fromEnv || DEFAULT_LEGACY_ADMIN_USERNAME;
+  if (fromEnv) return fromEnv;
+  return devLegacyDefaultsAllowed() ? DEFAULT_LEGACY_ADMIN_USERNAME : "";
 }
 
 export function legacyAdminPassword(): string {
   const fromEnv = process.env.ADMIN_PASSWORD?.trim();
-  return fromEnv || DEFAULT_LEGACY_ADMIN_PASSWORD;
+  if (fromEnv) return fromEnv;
+  return devLegacyDefaultsAllowed() ? DEFAULT_LEGACY_ADMIN_PASSWORD : "";
 }
 
 export function isAdminPasswordConfigured(): boolean {
@@ -58,7 +76,11 @@ export function isAdminPasswordConfigured(): boolean {
 }
 
 export function verifyLegacyAdminCredentials(username: string, password: string): boolean {
-  return username === legacyAdminUsername() && password === legacyAdminPassword();
+  const expectedPassword = legacyAdminPassword();
+  if (!expectedPassword) return false;
+  const userOk = timingSafeEqualString(username, legacyAdminUsername());
+  const passOk = timingSafeEqualString(password, expectedPassword);
+  return userOk && passOk;
 }
 
 let cachedAdminSessionToken: string | undefined;

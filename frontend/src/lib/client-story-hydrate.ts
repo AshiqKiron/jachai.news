@@ -1,9 +1,11 @@
+import { STORY_IMAGE_PLACEHOLDER } from "@/lib/article-image-url";
 import { getStoryBySlug, type Story } from "@/lib/demo-data";
 import {
   containsMixedScriptGlued,
   hasBengaliScript,
   normalizeMixedScriptHeadline,
 } from "@/lib/mixed-script-text";
+import { safeHttpUrl, safeImageSrc } from "@/lib/safe-url";
 
 /** Repair client-side story text (localStorage / demo seed) before render. */
 export function hydrateClientStory(story: Story): Story {
@@ -20,7 +22,26 @@ export function hydrateClientStory(story: Story): Story {
     ? normalizeMixedScriptHeadline(story.summaryBn)
     : story.summaryBn;
 
-  return { ...story, titleBn, summaryBn };
+  return {
+    ...story,
+    titleBn,
+    summaryBn,
+    articles: story.articles.map((article) => {
+      const social = article.socialPreview;
+      return {
+        ...article,
+        url: safeHttpUrl(article.url) ?? "",
+        imageUrl: article.imageUrl
+          ? safeImageSrc(article.imageUrl, STORY_IMAGE_PLACEHOLDER)
+          : article.imageUrl,
+        ownerUrl: safeHttpUrl(article.ownerUrl) ?? undefined,
+        parentUrl: safeHttpUrl(article.parentUrl) ?? undefined,
+        socialPreview: social
+          ? { ...social, imageUrl: safeHttpUrl(social.imageUrl) ?? undefined }
+          : social,
+      };
+    }),
+  };
 }
 
 export function hydrateClientStories(stories: Story[]): Story[] {

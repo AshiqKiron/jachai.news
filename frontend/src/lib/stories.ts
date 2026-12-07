@@ -4,6 +4,7 @@ import {
   fetchArticlesFeed,
   fetchBiasOverviewFeed,
   fetchRumors,
+  sanitizeArticle,
   tryApiGet,
   tryFetchClusterBySlug,
   type Article,
@@ -11,7 +12,7 @@ import {
   type ClusterDetail,
   type SourceBias,
 } from "@/lib/api";
-import { resolveArticleImageUrl } from "@/lib/article-image-url";
+import { resolveArticleImageUrl, STORY_IMAGE_PLACEHOLDER } from "@/lib/article-image-url";
 import { applyBlindspotDetection } from "@/lib/blindspot";
 import { BD_SOURCES, DEMO_RUMOR_ARTICLES, DEMO_STORIES, getStoryBySlug, type Story } from "@/lib/demo-data";
 import {
@@ -19,6 +20,7 @@ import {
   normalizeMixedScriptHeadline,
   pickPrimaryBengaliHeadline,
 } from "@/lib/mixed-script-text";
+import { safeHttpUrl, safeImageSrc } from "@/lib/safe-url";
 import { applySourceDerivedSummaries } from "@/lib/source-digest";
 import { FEED_PAGE_SIZE } from "@/lib/subscription-features";
 
@@ -39,10 +41,25 @@ function deriveTitleBn(clusterTitle: string, articles: Story["articles"]): strin
   return title;
 }
 
+function sanitizeStoryArticle(article: Story["articles"][number]): Story["articles"][number] {
+  const social = article.socialPreview;
+  return {
+    ...article,
+    url: safeHttpUrl(article.url) ?? "",
+    imageUrl: article.imageUrl ? safeImageSrc(article.imageUrl, STORY_IMAGE_PLACEHOLDER) : article.imageUrl,
+    ownerUrl: safeHttpUrl(article.ownerUrl) ?? undefined,
+    parentUrl: safeHttpUrl(article.parentUrl) ?? undefined,
+    socialPreview: social
+      ? { ...social, imageUrl: safeHttpUrl(social.imageUrl) ?? undefined }
+      : social,
+  };
+}
+
 function finalizeStory(story: Story): Story {
   const normalized: Story = {
     ...story,
     titleBn: normalizeMixedScriptHeadline(story.titleBn),
+    articles: story.articles.map(sanitizeStoryArticle),
   };
   return applyBlindspotDetection(applySourceDerivedSummaries(normalized));
 }
@@ -179,7 +196,7 @@ export async function getRumorsFeed(limit = 30): Promise<{ items: Article[]; fro
   } catch {
     /* demo fallback */
   }
-  return { items: DEMO_RUMOR_ARTICLES.slice(0, limit), fromApi: false };
+  return { items: DEMO_RUMOR_ARTICLES.slice(0, limit).map(sanitizeArticle), fromApi: false };
 }
 
 export async function getBrowseClusters(limit = FEED_PAGE_SIZE, offset = 0): Promise<StoryPage> {
@@ -227,16 +244,13 @@ export async function getLatestArticlesFeed(
 export async function getBlindspotStories(
   limit = 12,
 ): Promise<{ stories: Story[]; fromApi: boolean }> {
-  const data = await tryApiGet<{ items: Cluster[]; total: number }>(`/clusters?limit=40`);
+  const data = await tryApiGet<{ items: Cluster[]; total: number }>(
+    `/clusters?limit=40`,
+    FEED_PAGE_TIMEOUT_MS,
+  );
   if (data && data.items.length > 0) {
-    const hydrated = await Promise.all(
-      data.items.slice(0, 24).map(async (cluster) => {
-        const detail = await tryFetchClusterBySlug(cluster.slug);
-        if (detail) return storyFromClusterDetail(detail);
-        return storyFromCluster(cluster);
-      }),
-    );
-    const blindspots = hydrated
+    const blindspots = data.items
+      .map((cluster) => storyFromCluster(cluster))
       .filter((story) => story.isBlindspot)
       .slice(0, limit);
     if (blindspots.length > 0) {

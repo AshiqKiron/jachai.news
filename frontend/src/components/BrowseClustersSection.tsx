@@ -60,7 +60,7 @@ export function BrowseClustersSection({ initialStories, total }: Props) {
   return (
     <section>
       <h2 className="mb-3 text-sm font-medium uppercase tracking-widest text-zinc-500">Clusters</h2>
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="card-grid">
         {stories.map((story) => (
           <StoryFeedCard key={story.slug} story={story} />
         ))}

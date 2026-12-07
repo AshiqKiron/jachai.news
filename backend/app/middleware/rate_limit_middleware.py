@@ -4,6 +4,7 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
+from app.core.api_keys import api_key_matches, configured_api_key
 from app.core.config import settings
 from app.core.rate_limit import check_rate_limit, resolve_rate_limit_tier
 
@@ -22,14 +23,16 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             identity = "anon"
 
         # Valid ingest/admin keys get a dedicated bucket with higher trust (still limited)
+        ingest_secret = configured_api_key(settings.ingest_api_key)
         ingest_key = request.headers.get("X-Ingest-Key")
-        if path.startswith(f"{settings.api_v1_prefix}/ingest") and settings.ingest_api_key:
-            if ingest_key == settings.ingest_api_key:
+        if path.startswith(f"{settings.api_v1_prefix}/ingest") and ingest_secret:
+            if api_key_matches(ingest_key, ingest_secret):
                 identity = "ingest-key"
 
+        admin_secret = configured_api_key(settings.admin_api_key)
         admin_key = request.headers.get("X-Admin-Key")
-        if path.startswith(f"{settings.api_v1_prefix}/admin") and settings.admin_api_key:
-            if admin_key == settings.admin_api_key:
+        if path.startswith(f"{settings.api_v1_prefix}/admin") and admin_secret:
+            if api_key_matches(admin_key, admin_secret):
                 identity = "admin-key"
 
         result = await check_rate_limit(

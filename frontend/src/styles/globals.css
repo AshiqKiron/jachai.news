@@ -24,8 +24,232 @@
   color-scheme: dark;
 }
 
+/* Modest type scale on large monitors. Phone and laptop stay at 16px.
+   4K/8K CSS viewports (including 100% OS scaling) get a larger root so rem UI
+   does not look postage-stamp sized. Shell widths below are in px so they do
+   not compound with this. */
+@media (min-width: 1920px) {
+  html {
+    font-size: 106.25%;
+  }
+}
+
+@media (min-width: 2560px) {
+  html {
+    font-size: 112.5%;
+  }
+}
+
+@media (min-width: 3840px) {
+  html {
+    font-size: 125%;
+  }
+}
+
+@media (min-width: 7680px) {
+  html {
+    font-size: 150%;
+  }
+}
+
 body {
   @apply bg-ink-950 text-base leading-relaxed text-black antialiased font-normal text-pretty dark:text-zinc-100;
+  overflow-wrap: break-word;
+}
+
+/* Shared page width: full width on phones, then a centered canvas that keeps
+   growing through QHD, 4K, and 8K instead of freezing at a laptop column. */
+.site-shell {
+  --site-gutter: clamp(1rem, 1.6vw, 2.75rem);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin-inline: auto;
+  padding-inline: var(--site-gutter);
+}
+
+.site-main {
+  padding-block: clamp(1.5rem, 1.5vw, 3.25rem);
+}
+
+@media (min-width: 1280px) {
+  .site-shell {
+    max-width: 1200px;
+  }
+}
+
+@media (min-width: 1536px) {
+  .site-shell {
+    max-width: 1440px;
+  }
+}
+
+@media (min-width: 1800px) {
+  .site-shell {
+    max-width: 1680px;
+  }
+}
+
+@media (min-width: 2200px) {
+  .site-shell {
+    max-width: 2040px;
+  }
+}
+
+@media (min-width: 2560px) {
+  .site-shell {
+    max-width: 2360px;
+  }
+}
+
+@media (min-width: 3200px) {
+  .site-shell {
+    max-width: 2920px;
+  }
+}
+
+@media (min-width: 3840px) {
+  .site-shell {
+    max-width: min(92vw, 3440px);
+  }
+}
+
+@media (min-width: 5120px) {
+  .site-shell {
+    max-width: min(90vw, 4480px);
+  }
+}
+
+@media (min-width: 7680px) {
+  .site-shell {
+    max-width: min(86vw, 6400px);
+  }
+}
+
+.card-grid {
+  display: grid;
+  gap: clamp(0.75rem, 1vw, 1.5rem);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+}
+
+.card-grid > * {
+  min-width: 0;
+}
+
+.card-grid > .card-grid-span {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 1600px) {
+  .card-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  }
+}
+
+@media (min-width: 2200px) {
+  .card-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+  }
+}
+
+@media (min-width: 3200px) {
+  .card-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 28rem), 1fr));
+  }
+}
+
+.compare-grid {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.compare-grid > * {
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .compare-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  }
+}
+
+.stat-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 640px) {
+  .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .stat-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 2200px) {
+  .stat-grid {
+    grid-template-columns: repeat(4, minmax(0, 24rem));
+    justify-content: start;
+  }
+}
+
+.dashboard-measure {
+  width: 100%;
+  max-width: 42rem;
+  margin-inline: auto;
+}
+
+@media (min-width: 1024px) {
+  .dashboard-measure {
+    max-width: 56rem;
+  }
+}
+
+@media (min-width: 1536px) {
+  .dashboard-measure {
+    max-width: 72rem;
+  }
+}
+
+@media (min-width: 2200px) {
+  .dashboard-measure {
+    max-width: 88rem;
+  }
+}
+
+.plans-frame {
+  width: 100%;
+  max-width: 64rem;
+  margin-inline: auto;
+}
+
+@media (min-width: 1280px) {
+  .plans-frame {
+    max-width: 72rem;
+  }
+}
+
+@media (min-width: 1920px) {
+  .plans-frame {
+    max-width: 84rem;
+  }
+}
+
+@media (min-width: 2560px) {
+  .plans-frame {
+    max-width: 96rem;
+  }
+}
+
+pre {
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 .font-display {
@@ -297,6 +521,40 @@ html:not(.dark) .shadow-black\/25 {
   background-color: rgb(255 255 255 / 0.06);
 }
 
+/* Pro actions stay red in both themes. Dark mode remaps .bg-accent to white. */
+a.pro-cta,
+button.pro-cta,
+a.pro-cta:hover,
+button.pro-cta:hover,
+.dark a.pro-cta,
+.dark button.pro-cta,
+.dark a.pro-cta:hover,
+.dark button.pro-cta:hover {
+  background-color: rgb(220 38 38);
+  color: #fff;
+  transition: background-color 150ms, color 150ms;
+}
+
+a.pro-cta:hover,
+button.pro-cta:hover,
+.dark a.pro-cta:hover,
+.dark button.pro-cta:hover {
+  background-color: rgb(185 28 28);
+  color: #fff;
+}
+
+a.pro-cta-link,
+a.pro-cta-link:hover,
+.dark a.pro-cta-link,
+.dark a.pro-cta-link:hover {
+  color: rgb(220 38 38);
+}
+
+a.pro-cta-link:hover,
+.dark a.pro-cta-link:hover {
+  color: rgb(185 28 28);
+}
+
 .dark .text-amber-200,
 .dark .text-amber-300,
 .dark .text-amber-400\/90 {
@@ -328,11 +586,13 @@ html:not(.dark) .shadow-black\/25 {
 
 @layer utilities {
   .page-title {
-    @apply font-display text-2xl leading-tight text-zinc-50 sm:text-3xl;
+    @apply font-display leading-tight text-zinc-50;
+    font-size: clamp(1.5rem, 1.05rem + 1.1vw, 2.75rem);
   }
 
   .page-title-lg {
-    @apply font-display text-2xl leading-tight text-zinc-50 sm:text-3xl md:text-4xl;
+    @apply font-display leading-tight text-zinc-50;
+    font-size: clamp(1.5rem, 1rem + 1.6vw, 3.25rem);
   }
 
   .page-title-lg.story-title-bn {
@@ -340,7 +600,8 @@ html:not(.dark) .shadow-black\/25 {
   }
 
   .page-hero-title {
-    @apply font-display text-3xl leading-tight text-zinc-50 sm:text-4xl md:text-5xl;
+    @apply font-display leading-tight text-zinc-50;
+    font-size: clamp(1.875rem, 1.1rem + 2.5vw, 4.25rem);
   }
 
   .dark .page-title,
@@ -351,6 +612,16 @@ html:not(.dark) .shadow-black\/25 {
   }
 
   .horizontal-scroll-pad {
-    @apply -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0;
+    margin-inline: calc(var(--site-gutter, 1rem) * -1);
+    padding-inline: var(--site-gutter, 1rem);
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  @media (min-width: 640px) {
+    .horizontal-scroll-pad {
+      margin-inline: 0;
+      padding-inline: 0;
+    }
   }
 }

@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { AdminIngestHistory } from "@/components/admin/AdminIngestHistory";
 import { AdminIngestRunStatus } from "@/components/admin/AdminIngestRunStatus";
 import { ADMIN_INGEST_CLIENT_TIMEOUT_MS, patchAdminRoute } from "@/lib/admin-proxy-client";
 import type {
+  AdminIngestRun,
   AdminIngestSchedule,
   AdminSourceStat,
   IngestAccepted,
@@ -12,7 +14,15 @@ import type {
   IngestResponse,
   IngestSourceOutcome,
 } from "@/lib/admin-types";
-import { pollAdminIngestJob } from "@/lib/ingest-progress";
+import {
+  INLINE_INGEST_JOB_ID,
+  INGEST_POLL_MAX_MS,
+  INGEST_POLL_MS,
+  IngestPollCancelled,
+  isIngestJobActive,
+  pollAdminIngestJob,
+  snapshotFromIngestStatus,
+} from "@/lib/ingest-progress";
 import { parseApiErrorBody } from "@/lib/api-resilience";
 import {
   formatIngestScheduleHint,
@@ -22,6 +32,7 @@ import {
 
 type Props = {
   initialSchedule?: AdminIngestSchedule | null;
+  initialRuns?: AdminIngestRun[];
   sources?: AdminSourceStat[];
 };
 
@@ -34,7 +45,7 @@ function formatWhen(value: string | null): string {
   }).format(new Date(value));
 }
 
-export function AdminIngestPanel({ initialSchedule = null, sources = [] }: Props) {
+export function AdminIngestPanel({ initialSchedule = null, initialRuns = [], sources = [] }: Props) {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<IngestResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -48,6 +59,7 @@ export function AdminIngestPanel({ initialSchedule = null, sources = [] }: Props
   const [scheduleSaving, setScheduleSaving] = useState(false);
   const [scheduleError, setScheduleError] = useState<string | null>(null);
   const [scheduleSaved, setScheduleSaved] = useState(false);
+  const followToken = useRef(0);
 
   const loadSchedule = useCallback(async () => {
     try {
@@ -103,7 +115,7 @@ export function AdminIngestPanel({ initialSchedule = null, sources = [] }: Props
     }
   }
 
-  async function fetchIngestJobStatus(jobId: string): Promise<IngestJobStatus> {
+  const fetchIngestJobStatus = useCallback(async (jobId: string): Promise<IngestJobStatus> => {
     const response = await fetch(`/api/admin/ingest/jobs/${encodeURIComponent(jobId)}`, {
       cache: "no-store",
     });
@@ -112,9 +124,139 @@ export function AdminIngestPanel({ initialSchedule = null, sources = [] }: Props
       throw new Error(parseApiErrorBody(raw, "Could not read ingest progress."));
     }
     return JSON.parse(raw) as IngestJobStatus;
-  }
+  }, []);
+
+  const watchIngestJob = useCallback(
+    async (jobId: string, token: number) => {
+      const cancelled = () => followToken.current !== token;
+      setLoading(true);
+      setError(null);
+      try {
+        const data = await pollAdminIngestJob(
+          jobId,
+          (snapshot) => {
+            if (cancelled()) return;
+            setRunStatusLabel(snapshot.statusLabel);
+            setProgressPercent(snapshot.progressPercent);
+            if (snapshot.sourceOutcomes?.length) {
+              setLiveOutcomes(snapshot.sourceOutcomes);
+            }
+          },
+          fetchIngestJobStatus,
+          cancelled,
+        );
+        if (cancelled()) return;
+        setResult(data);
+        setLiveOutcomes(data.source_outcomes ?? []);
+        setProgressPercent(100);
+        setRunStatusLabel("Ingest finished.");
+        window.dispatchEvent(new CustomEvent("shorup:admin-refresh"));
+      } catch (err) {
+        if (cancelled() || err instanceof IngestPollCancelled) return;
+        setError(err instanceof Error ? err.message : "Ingest failed.");
+        setRunStatusLabel(null);
+        setProgressPercent(null);
+      } finally {
+        if (!cancelled()) setLoading(false);
+      }
+    },
+    [fetchIngestJobStatus],
+  );
+
+  const watchInlineIngest = useCallback(
+    async (token: number) => {
+      const cancelled = () => followToken.current !== token;
+      setLoading(true);
+      setError(null);
+      const started = Date.now();
+      try {
+        while (Date.now() - started < INGEST_POLL_MAX_MS) {
+          if (cancelled()) return;
+          const response = await fetch("/api/admin/ingest/jobs/current", { cache: "no-store" });
+          if (cancelled()) return;
+          if (response.status === 204) {
+            setProgressPercent(100);
+            setRunStatusLabel("Ingest finished.");
+            window.dispatchEvent(new CustomEvent("shorup:admin-refresh"));
+            return;
+          }
+          const raw = await response.text();
+          if (!response.ok) {
+            throw new Error(parseApiErrorBody(raw, "Could not read ingest progress."));
+          }
+          const status = JSON.parse(raw) as IngestJobStatus;
+          if (status.status === "SUCCESS" && status.result) {
+            setResult(status.result);
+            setLiveOutcomes(status.result.source_outcomes ?? status.source_outcomes ?? []);
+            setProgressPercent(100);
+            setRunStatusLabel("Ingest finished.");
+            window.dispatchEvent(new CustomEvent("shorup:admin-refresh"));
+            return;
+          }
+          if (status.status === "FAILURE") {
+            throw new Error(status.error ?? "Ingest failed.");
+          }
+          if (status.job_id && status.job_id !== INLINE_INGEST_JOB_ID && isIngestJobActive(status.status)) {
+            await watchIngestJob(status.job_id, token);
+            return;
+          }
+          const snapshot = snapshotFromIngestStatus(status);
+          setRunStatusLabel(snapshot.statusLabel);
+          setProgressPercent(snapshot.progressPercent);
+          if (snapshot.sourceOutcomes?.length) {
+            setLiveOutcomes(snapshot.sourceOutcomes);
+          }
+          await new Promise((resolve) => setTimeout(resolve, INGEST_POLL_MS));
+        }
+        throw new Error("Ingest timed out waiting for the worker.");
+      } catch (err) {
+        if (cancelled() || err instanceof IngestPollCancelled) return;
+        setError(err instanceof Error ? err.message : "Ingest failed.");
+        setRunStatusLabel(null);
+        setProgressPercent(null);
+      } finally {
+        if (!cancelled()) setLoading(false);
+      }
+    },
+    [watchIngestJob],
+  );
+
+  useEffect(() => {
+    const tokenAtStart = followToken.current;
+    let ignore = false;
+    void (async () => {
+      try {
+        const response = await fetch("/api/admin/ingest/jobs/current", { cache: "no-store" });
+        if (ignore || followToken.current !== tokenAtStart) return;
+        if (response.status === 204 || !response.ok) return;
+        const status = (await response.json()) as IngestJobStatus;
+        if (ignore || followToken.current !== tokenAtStart) return;
+        if (!status.job_id || !isIngestJobActive(status.status)) return;
+        const snapshot = snapshotFromIngestStatus(status);
+        setLoading(true);
+        setError(null);
+        setRunStatusLabel(snapshot.statusLabel);
+        setProgressPercent(snapshot.progressPercent);
+        setLiveOutcomes(snapshot.sourceOutcomes ?? []);
+        const token = ++followToken.current;
+        if (status.job_id === INLINE_INGEST_JOB_ID) {
+          await watchInlineIngest(token);
+        } else {
+          await watchIngestJob(status.job_id, token);
+        }
+      } catch {
+        // History and the schedule still render when this probe fails.
+      }
+    })();
+    return () => {
+      ignore = true;
+      followToken.current += 1;
+    };
+  }, [watchIngestJob, watchInlineIngest]);
 
   async function runIngest() {
+    const token = ++followToken.current;
+    const cancelled = () => followToken.current !== token;
     setLoading(true);
     setError(null);
     setResult(null);
@@ -127,42 +269,32 @@ export function AdminIngestPanel({ initialSchedule = null, sources = [] }: Props
         signal: AbortSignal.timeout(ADMIN_INGEST_CLIENT_TIMEOUT_MS),
       });
       const raw = await response.text();
+      if (cancelled()) return;
 
       if (response.status === 202) {
         const accepted = JSON.parse(raw) as IngestAccepted;
         setRunStatusLabel("Queued on worker…");
         setProgressPercent(2);
-        const data = await pollAdminIngestJob(
-          accepted.job_id,
-          (snapshot) => {
-            setRunStatusLabel(snapshot.statusLabel);
-            setProgressPercent(snapshot.progressPercent);
-            if (snapshot.sourceOutcomes?.length) {
-              setLiveOutcomes(snapshot.sourceOutcomes);
-            }
-          },
-          fetchIngestJobStatus,
-        );
-        setResult(data);
-        setLiveOutcomes(data.source_outcomes ?? []);
-        setProgressPercent(100);
-        setRunStatusLabel("Ingest finished.");
-      } else if (response.ok) {
+        await watchIngestJob(accepted.job_id, token);
+        return;
+      }
+      if (response.ok) {
         const data = JSON.parse(raw) as IngestResponse;
         setRunStatusLabel("Ingest finished.");
         setProgressPercent(100);
         setLiveOutcomes(data.source_outcomes ?? []);
         setResult(data);
-      } else {
-        throw new Error(parseApiErrorBody(raw, "Ingest failed."));
+        window.dispatchEvent(new CustomEvent("shorup:admin-refresh"));
+        return;
       }
-      window.dispatchEvent(new CustomEvent("shorup:admin-refresh"));
+      throw new Error(parseApiErrorBody(raw, "Ingest failed."));
     } catch (err) {
+      if (cancelled()) return;
       setError(err instanceof Error ? err.message : "Ingest failed.");
       setRunStatusLabel(null);
       setProgressPercent(null);
     } finally {
-      setLoading(false);
+      if (!cancelled()) setLoading(false);
     }
   }
 
@@ -218,6 +350,8 @@ export function AdminIngestPanel({ initialSchedule = null, sources = [] }: Props
         {scheduleError ? <p className="mt-2 text-sm text-red-400">{scheduleError}</p> : null}
         {scheduleSaved ? <p className="mt-2 text-sm text-emerald-400">Pull frequency saved.</p> : null}
       </div>
+
+      <AdminIngestHistory initialRuns={initialRuns} />
 
       <button
         type="button"

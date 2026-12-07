@@ -1,5 +1,3 @@
-from urllib.parse import urlparse
-
 from fastapi import HTTPException, status
 from sqlalchemy import delete, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,6 +7,7 @@ from app.models.article import Article
 from app.models.cluster import Cluster
 from app.models.source import Source
 from app.schemas.admin import AdminSourceCreate, AdminSourceStat, AdminSourceUpdate
+from app.services.ai_input_sanitizer import InputValidationError, validate_http_url
 from app.services.source_ingest_mode import (
     FILE_INGEST_PLACEHOLDER_URL,
     INGEST_MODE_FILE,
@@ -50,13 +49,16 @@ async def list_admin_sources(session: AsyncSession) -> list[AdminSourceStat]:
 
 
 def _validate_feed_url(feed_url: str) -> str:
-    parsed = urlparse(feed_url.strip())
-    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+    cleaned = feed_url.strip()
+    if is_placeholder_feed_url(cleaned):
+        return cleaned
+    try:
+        return validate_http_url(cleaned)
+    except InputValidationError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Feed URL must be a valid http or https URL.",
-        )
-    return feed_url.strip()
+            detail=str(exc),
+        ) from exc
 
 
 async def _source_stat(session: AsyncSession, source: Source) -> AdminSourceStat:

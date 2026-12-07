@@ -64,7 +64,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <script dangerouslySetInnerHTML={{ __html: DEV_UNREGISTER_STALE_SERVICE_WORKER_SCRIPT }} />
         ) : null}
       </head>
-      <body className="min-h-screen overflow-x-hidden font-sans pb-20 md:pb-0">
+      <body className="min-h-screen overflow-x-hidden font-sans pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pb-0">
         <script
           dangerouslySetInnerHTML={{
             __html: `try{var t=localStorage.getItem("theme");if(t==="system")localStorage.setItem("theme","light")}catch(e){}`,
@@ -73,7 +73,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ThemeProvider>
           <StoryActivityHydrator />
           <SiteHeader />
-          <main className="mx-auto w-full min-w-0 max-w-6xl px-4 py-6 sm:py-8 md:py-10">{children}</main>
+          <main className="site-shell site-main">{children}</main>
           <MobileNav />
           <InstallPWA />
         </ThemeProvider>

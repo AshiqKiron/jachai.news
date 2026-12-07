@@ -16,7 +16,12 @@ export async function POST(request: Request) {
     );
   }
 
-  const body = (await request.json()) as { username?: string; password?: string };
+  let body: { username?: string; password?: string };
+  try {
+    body = (await request.json()) as { username?: string; password?: string };
+  } catch {
+    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+  }
   const username = (body.username ?? legacyAdminUsername()).trim();
   const password = body.password ?? "";
   if (!verifyLegacyAdminCredentials(username, password)) {

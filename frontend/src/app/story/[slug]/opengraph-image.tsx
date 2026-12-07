@@ -11,7 +11,7 @@ export const contentType = "image/png";
 
 type Props = { params: Promise<{ slug: string }> };
 
-/** Public preview. Always the free card: the count, or the khatinews mark. */
+/** Public preview. Walk-back sentence when one exists; otherwise the count, or the khatinews mark. */
 export default async function Image({ params }: Props) {
   const slug = decodeRouteSlug((await params).slug);
   const resolved = await resolveStoryBySlugDirect(slug);

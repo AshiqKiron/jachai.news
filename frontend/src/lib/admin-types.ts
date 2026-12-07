@@ -5,6 +5,25 @@ export type AdminIngestSchedule = {
   last_scheduled_at: string | null;
 };
 
+export type AdminIngestRunStatus = "success" | "partial" | "failed";
+export type AdminIngestRunTrigger = "automatic" | "manual" | "cli";
+
+export type AdminIngestRun = {
+  id: number;
+  started_at: string;
+  finished_at: string;
+  status: AdminIngestRunStatus;
+  trigger: AdminIngestRunTrigger;
+  sources_processed: number;
+  sources_failed: number;
+  articles_fetched: number;
+  articles_created: number;
+  articles_skipped_duplicate?: number;
+  clusters_created?: number;
+  feeds_not_modified: number;
+  error?: string | null;
+};
+
 export type SourceIngestMode = "rss" | "file";
 
 export type AdminSourceStat = {

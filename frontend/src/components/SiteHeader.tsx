@@ -13,8 +13,8 @@ export function SiteHeader() {
   const admin = isAdminAppSurface(pathname, host);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-zinc-800/80 bg-ink-900/90 backdrop-blur dark:bg-ink-900/80">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:py-4">
+    <header className="sticky top-0 z-30 border-b border-zinc-800/80 bg-ink-900/90 pt-[env(safe-area-inset-top)] backdrop-blur dark:bg-ink-900/80">
+      <div className="site-shell flex items-center justify-between gap-3 py-3 sm:py-4">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <Link
             href={admin ? adminSurfacePath("", host) : "/"}

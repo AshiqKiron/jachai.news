@@ -91,7 +91,7 @@ export function SignInForm() {
       </button>
       <p className="text-center text-sm text-zinc-500">
         Want khatinews Pro?{" "}
-        <Link href="/pro" className="text-accent hover:underline">
+        <Link href="/pro" className="pro-cta-link font-medium hover:underline">
           Go Pro
         </Link>
       </p>

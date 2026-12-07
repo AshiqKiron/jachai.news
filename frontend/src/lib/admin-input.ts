@@ -1,6 +1,7 @@
 /** Client-side validation before admin source CRUD proxy calls. */
 
 import type { AdminSourceStat } from "@/lib/admin-types";
+import { safeHttpUrl } from "@/lib/safe-url";
 
 export const FILE_IMPORT_PLACEHOLDER_HOST = "import.shorup.local";
 
@@ -9,15 +10,6 @@ export const MAX_SOURCE_NAME_LENGTH = 120;
 export const MAX_FEED_URL_LENGTH = 2_048;
 
 export type AdminInputValidation = { ok: true } | { ok: false; message: string };
-
-function isHttpUrl(value: string): boolean {
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === "http:" || parsed.protocol === "https:";
-  } catch {
-    return false;
-  }
-}
 
 export function validateRssSourceInput(name: string, feedUrl: string): AdminInputValidation {
   const trimmedName = name.trim();
@@ -33,8 +25,8 @@ export function validateRssSourceInput(name: string, feedUrl: string): AdminInpu
   if (trimmedUrl.length > MAX_FEED_URL_LENGTH) {
     return { ok: false, message: "Feed URL is too long." };
   }
-  if (!isHttpUrl(trimmedUrl)) {
-    return { ok: false, message: "Feed URL must start with http:// or https://." };
+  if (!safeHttpUrl(trimmedUrl)) {
+    return { ok: false, message: "Feed URL must be a public http or https link." };
   }
 
   return { ok: true };

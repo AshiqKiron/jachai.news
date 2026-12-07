@@ -9,6 +9,7 @@ from urllib.parse import urlparse
 import httpx
 
 from app.core.config import settings
+from app.core.database_url import redact_secrets
 from app.services.rss_parser import ParsedFeedItem, fetch_feed
 
 # Four different sites at once. Section feeds of one host stay serial.
@@ -63,7 +64,7 @@ async def fetch_feeds_politely(
 
     async with httpx.AsyncClient(
         timeout=settings.rss_fetch_timeout_seconds,
-        follow_redirects=True,
+        follow_redirects=False,
         limits=limits,
     ) as client:
 
@@ -86,7 +87,7 @@ async def fetch_feeds_politely(
                                 source_id=job.source_id,
                                 source_name=job.source_name,
                                 feed_url=job.feed_url,
-                                error=f"{job.source_name} ({job.feed_url}): {exc}",
+                                error=redact_secrets(f"{job.source_name} ({job.feed_url}): {exc}")[:800],
                             )
                         )
                         continue

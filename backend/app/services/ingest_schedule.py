@@ -83,9 +83,10 @@ async def run_scheduled_ingest_if_due(session: AsyncSession) -> dict[str, object
     await session.commit()
 
     if settings.ingest_uses_queue:
-        task = enqueue_rss_ingest()
+        task = enqueue_rss_ingest(trigger="automatic")
         return {"triggered": True, "job_id": task.id, "interval_minutes": interval}
 
+    from app.services.ingest_runs import record_ingest_failure, record_ingest_success
     from app.services.ops_alerts import notify_ingest_failed, notify_ingest_finished, notify_ingest_started
     from app.services.rss_ingestion import run_rss_ingest
 
@@ -94,8 +95,10 @@ async def run_scheduled_ingest_if_due(session: AsyncSession) -> dict[str, object
         result = await run_rss_ingest(session)
     except Exception as exc:
         await notify_ingest_failed(exc, channel="scheduler")
+        await record_ingest_failure(trigger="automatic", started_at=now, error=exc)
         raise
     await notify_ingest_finished(result, channel="scheduler")
+    await record_ingest_success(trigger="automatic", started_at=now, result=result)
     return {
         "triggered": True,
         "inline": True,

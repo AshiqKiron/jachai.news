@@ -55,7 +55,6 @@ export function FeatureMatrixTable() {
                       <InfoTooltip
                         className="mt-0.5 shrink-0"
                         message={row.tooltip}
-                        messageBn={row.tooltipBn}
                         placement="below"
                       />
                     ) : null}

@@ -10,8 +10,7 @@ import re
 from dataclasses import dataclass
 from html import unescape
 
-import httpx
-
+from app.services.outbound_http import PublicFetchError, fetch_public_url
 from app.services.rss_parser import _normalize_image_url
 
 logger = logging.getLogger(__name__)
@@ -124,25 +123,22 @@ async def fetch_html_prefix(
     if not url.startswith(("http://", "https://")):
         return None
     try:
-        async with httpx.AsyncClient(
+        result = await fetch_public_url(
+            url,
             timeout=timeout,
-            follow_redirects=True,
             headers=_PAGE_HEADERS,
-        ) as client:
-            async with client.stream("GET", url) as response:
-                if response.status_code >= 400:
-                    return None
-                buf = bytearray()
-                async for chunk in response.aiter_bytes():
-                    buf.extend(chunk)
-                    if len(buf) >= limit:
-                        break
-                    if stop_at_head and b"</head>" in buf.lower():
-                        break
-                return bytes(buf[:limit]).decode("utf-8", errors="ignore")
+            max_bytes=limit,
+            stop_at=b"</head>" if stop_at_head else None,
+        )
+    except PublicFetchError as exc:
+        logger.debug("Page fetch blocked for %s: %s", url, exc)
+        return None
     except Exception as exc:  # noqa: BLE001 — a missed preview must not fail ingest
         logger.debug("Page fetch failed for %s: %s", url, exc)
         return None
+    if result.status_code >= 400:
+        return None
+    return result.text
 
 
 async def load_frozen_preview(

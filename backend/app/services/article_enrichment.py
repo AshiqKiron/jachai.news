@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from html import unescape
+from html.parser import HTMLParser
 from re import Pattern
 
 from app.models.source import Source
@@ -100,6 +101,32 @@ class RumorAssessment:
     reason: str | None
 
 
+_SKIP_HTML_TAGS = frozenset(
+    {"script", "style", "iframe", "object", "embed", "noscript", "template", "svg", "math"}
+)
+
+
+class _PlainTextExtractor(HTMLParser):
+    """Drop markup and the bodies of active content. Keep visible text."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self._skip_depth = 0
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag.lower() in _SKIP_HTML_TAGS:
+            self._skip_depth += 1
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag.lower() in _SKIP_HTML_TAGS and self._skip_depth:
+            self._skip_depth -= 1
+
+    def handle_data(self, data: str) -> None:
+        if self._skip_depth == 0:
+            self.parts.append(data)
+
+
 def strip_html_to_text(html: str | None) -> str | None:
     """Plain Unicode text. Feeds often double-escape quotes as ``&amp;lsquo;``."""
     if not html:
@@ -110,8 +137,15 @@ def strip_html_to_text(html: str | None) -> str | None:
         if decoded == text:
             break
         text = decoded
-    text = unescape(re.sub(r"<[^>]+>", " ", text))
-    cleaned = " ".join(text.split())
+    parser = _PlainTextExtractor()
+    try:
+        parser.feed(text)
+        parser.close()
+        extracted = "".join(parser.parts)
+    except (ValueError, AssertionError):
+        extracted = re.sub(r"(?is)<(script|style|iframe|object|embed|svg|math)[^>]*>.*?</\1>", " ", text)
+        extracted = re.sub(r"<[^>]+>", " ", extracted)
+    cleaned = " ".join(extracted.split())
     if not cleaned:
         return None
     return cleaned[:MAX_BODY_CHARS]

@@ -3,7 +3,6 @@
 import { useMemo, useRef, useState } from "react";
 
 import {
-  buildSocialShareUrl,
   buildStoryEmbedSnippet,
   buildStoryReportIssueHref,
   buildStoryShareUrl,
@@ -11,22 +10,60 @@ import {
   STORY_DETAIL_SHARE_NETWORKS,
   type SocialShareNetwork,
 } from "@/lib/story-share";
-import { storyShareCardPath } from "@/lib/story-share-card";
+import { safeHttpUrl, safeMailtoUrl } from "@/lib/safe-url";
+import { sendStoryShare, storyShareCaption } from "@/lib/story-share-send";
 
 type Props = {
   slug: string;
+  /** Story headline. Shown as the share title. */
   shareTitle: string;
-  variant?: "default" | "detail";
+  /** Walk-back line, or the short description when there is no walk-back. */
+  shareText?: string;
+  variant?: "default" | "detail" | "card";
 };
 
 const defaultIconButtonClass =
   "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-zinc-800/80 bg-ink-900/50 text-zinc-400 transition-colors hover:bg-zinc-800/80 hover:text-zinc-100";
+
+const defaultShareButtonClass =
+  "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-zinc-800/80 bg-ink-900/50 px-2.5 text-xs font-semibold text-zinc-100 transition hover:bg-zinc-800/80 hover:text-zinc-50 disabled:cursor-wait disabled:opacity-70";
 
 const detailSocialClass =
   "flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-zinc-900 transition hover:bg-white";
 
 const detailUtilityClass =
   "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-zinc-300 transition hover:bg-zinc-800/80 hover:text-zinc-50";
+
+const cardSocialClass =
+  "flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-amber-900/15 bg-white text-zinc-900 transition hover:bg-amber-100 dark:border-amber-100/20 dark:bg-zinc-950 dark:text-zinc-100 dark:hover:bg-zinc-800";
+
+const detailShareButtonClass =
+  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-white px-3 text-xs font-semibold text-zinc-900 transition hover:bg-zinc-100 disabled:cursor-wait disabled:opacity-70";
+
+const cardShareButtonClass =
+  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-amber-900 px-3 text-xs font-semibold text-amber-50 transition hover:bg-amber-800 disabled:cursor-wait disabled:opacity-70 dark:bg-amber-100 dark:text-amber-950 dark:hover:bg-white";
+
+function ShareIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden
+    >
+      <circle cx="18" cy="5" r="3" />
+      <circle cx="6" cy="12" r="3" />
+      <circle cx="18" cy="19" r="3" />
+      <path d="m8.59 13.51 6.83 3.98" />
+      <path d="m15.41 6.51-6.82 3.98" />
+    </svg>
+  );
+}
 
 function LinkIcon({ className }: { className?: string }) {
   return (
@@ -161,36 +198,34 @@ function SocialIcon({ network, className }: { network: SocialShareNetwork; class
   }
 }
 
-function browserCanShareImageFile(): boolean {
-  if (typeof navigator.share !== "function" || typeof navigator.canShare !== "function") {
-    return false;
-  }
-  try {
-    const file = new File([new Uint8Array([0])], "khatinews-card.png", { type: "image/png" });
-    return navigator.canShare({ files: [file] });
-  } catch {
-    return false;
-  }
-}
-
-export function StoryShareBar({ slug, shareTitle, variant = "default" }: Props) {
+export function StoryShareBar({ slug, shareTitle, shareText, variant = "default" }: Props) {
   const [copied, setCopied] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
   const [embedCopied, setEmbedCopied] = useState(false);
-  const [sharingImage, setSharingImage] = useState<SocialShareNetwork | null>(null);
-  const cardFileRef = useRef<{ slug: string; file: File } | null>(null);
+  const [sharing, setSharing] = useState<"sheet" | SocialShareNetwork | null>(null);
   const sharingLockRef = useRef(false);
+  const body = shareText?.trim() || shareTitle;
 
   const pageUrl = useMemo(() => buildStoryShareUrl(slug), [slug]);
-  const reportHref = useMemo(
-    () => buildStoryReportIssueHref(slug, shareTitle, pageUrl),
-    [pageUrl, shareTitle, slug],
-  );
+  const reportHref = useMemo(() => {
+    const href = buildStoryReportIssueHref(slug, shareTitle, pageUrl);
+    return safeHttpUrl(href) ?? safeMailtoUrl(href);
+  }, [pageUrl, shareTitle, slug]);
 
-  const networks = variant === "detail" ? STORY_DETAIL_SHARE_NETWORKS : SOCIAL_SHARE_NETWORKS;
-  const socialClass = variant === "detail" ? detailSocialClass : defaultIconButtonClass;
-  const utilityClass = variant === "detail" ? detailUtilityClass : defaultIconButtonClass;
-  const socialIconSize = variant === "detail" ? "h-3.5 w-3.5" : "h-[1.05rem] w-[1.05rem]";
-  const utilityIconSize = variant === "detail" ? "h-[1.05rem] w-[1.05rem]" : "h-[1.125rem] w-[1.125rem]";
+  const networks = variant === "default" ? SOCIAL_SHARE_NETWORKS : STORY_DETAIL_SHARE_NETWORKS;
+  const socialClass =
+    variant === "card" ? cardSocialClass : variant === "detail" ? detailSocialClass : defaultIconButtonClass;
+  const utilityClass =
+    variant === "card" ? cardSocialClass : variant === "detail" ? detailUtilityClass : defaultIconButtonClass;
+  const socialIconSize = variant === "default" ? "h-[1.05rem] w-[1.05rem]" : "h-3.5 w-3.5";
+  const utilityIconSize =
+    variant === "detail" ? "h-[1.05rem] w-[1.05rem]" : variant === "card" ? "h-3.5 w-3.5" : "h-[1.125rem] w-[1.125rem]";
+  const shareButtonClass =
+    variant === "card"
+      ? cardShareButtonClass
+      : variant === "detail"
+        ? detailShareButtonClass
+        : defaultShareButtonClass;
 
   async function copyText(text: string, onSuccess: () => void) {
     try {
@@ -216,53 +251,21 @@ export function StoryShareBar({ slug, shareTitle, variant = "default" }: Props) 
     });
   }
 
-  function openNetworkLink(network: SocialShareNetwork) {
-    const href = buildSocialShareUrl(network, pageUrl, shareTitle);
-    if (network === "email") {
-      window.location.href = href;
-      return;
-    }
-    window.open(href, "_blank", "noopener,noreferrer");
-  }
-
-  async function loadShareCardFile(): Promise<File | null> {
-    if (cardFileRef.current?.slug === slug) return cardFileRef.current.file;
-    const response = await fetch(storyShareCardPath(slug), { credentials: "same-origin" });
-    if (!response.ok) return null;
-    const blob = await response.blob();
-    const file = new File([blob], "khatinews-card.png", { type: blob.type || "image/png" });
-    cardFileRef.current = { slug, file };
-    return file;
-  }
-
-  async function onShareNetwork(network: SocialShareNetwork) {
+  async function onShare(network?: SocialShareNetwork) {
     if (sharingLockRef.current) return;
-    if (!browserCanShareImageFile()) {
-      openNetworkLink(network);
-      return;
-    }
-
     sharingLockRef.current = true;
-    setSharingImage(network);
+    setSharing(network ?? "sheet");
     try {
-      const file = await loadShareCardFile();
-      if (!file) {
-        openNetworkLink(network);
-        return;
+      const result = await sendStoryShare({ slug, title: shareTitle, text: body }, network);
+      if (result === "failed" && !network) {
+        await copyText(storyShareCaption(shareTitle, body, pageUrl), () => {
+          setShareCopied(true);
+          window.setTimeout(() => setShareCopied(false), 2000);
+        });
       }
-      const text = `${shareTitle}\n${pageUrl}`;
-      const payload = { files: [file], text, title: shareTitle };
-      if (!navigator.canShare?.(payload)) {
-        openNetworkLink(network);
-        return;
-      }
-      await navigator.share(payload);
-    } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") return;
-      openNetworkLink(network);
     } finally {
       sharingLockRef.current = false;
-      setSharingImage(null);
+      setSharing(null);
     }
   }
 
@@ -273,25 +276,52 @@ export function StoryShareBar({ slug, shareTitle, variant = "default" }: Props) 
     });
   }
 
+  const status = shareCopied
+    ? "Story text copied"
+    : copied
+      ? "Link copied"
+      : embedCopied
+        ? "Embed code copied"
+        : "";
+
   return (
     <div
-      className={`flex flex-wrap items-center ${variant === "detail" ? "gap-1" : "justify-end gap-1.5"}`}
-      aria-label="Share and report"
+      className={`flex flex-wrap items-center ${variant === "default" ? "justify-end gap-1.5" : "gap-1.5"}`}
+      aria-label={variant === "card" ? "Share this story" : "Share and report"}
     >
       <span className="sr-only" aria-live="polite">
-        {copied ? "Link copied" : embedCopied ? "Embed code copied" : ""}
+        {status}
       </span>
+
+      <button
+        type="button"
+        onClick={() => void onShare()}
+        disabled={sharing !== null}
+        className={shareButtonClass}
+        title={shareCopied ? "Copied · কপি হয়েছে" : "Share · শেয়ার"}
+        aria-label={
+          sharing === "sheet" ? "Preparing story card" : shareCopied ? "Story text copied" : "Share this story"
+        }
+        aria-busy={sharing === "sheet"}
+      >
+        {shareCopied ? (
+          <CheckIcon className={`${socialIconSize} ${variant === "card" ? "" : "text-emerald-600"}`} />
+        ) : (
+          <ShareIcon className={socialIconSize} />
+        )}
+        <span className="font-bengali">শেয়ার</span>
+      </button>
 
       {networks.map((network) => (
         <button
           key={network.id}
           type="button"
-          onClick={() => void onShareNetwork(network.id)}
-          disabled={sharingImage !== null}
+          onClick={() => void onShare(network.id)}
+          disabled={sharing !== null}
           className={`${socialClass} disabled:cursor-wait disabled:opacity-70`}
           title={`${network.labelEn} · ${network.labelBn}`}
-          aria-label={sharingImage === network.id ? "Preparing story card" : network.labelEn}
-          aria-busy={sharingImage === network.id}
+          aria-label={sharing === network.id ? "Preparing story card" : network.labelEn}
+          aria-busy={sharing === network.id}
         >
           <SocialIcon network={network.id} className={socialIconSize} />
         </button>
@@ -325,22 +355,26 @@ export function StoryShareBar({ slug, shareTitle, variant = "default" }: Props) 
         aria-label={copied ? "Link copied" : "Copy link to this story"}
       >
         {copied ? (
-          <CheckIcon className={`${utilityIconSize} text-emerald-400`} />
+          <CheckIcon
+            className={`${utilityIconSize} ${variant === "card" ? "text-emerald-700" : "text-emerald-400"}`}
+          />
         ) : (
           <LinkIcon className={utilityIconSize} />
         )}
       </button>
 
-      <a
-        href={reportHref}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={utilityClass}
-        title="Report an issue · সমস্যা জানান"
-        aria-label="Report an issue with this story"
-      >
-        <FlagIcon className={utilityIconSize} />
-      </a>
+      {variant === "card" || !reportHref ? null : (
+        <a
+          href={reportHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={utilityClass}
+          title="Report an issue · সমস্যা জানান"
+          aria-label="Report an issue with this story"
+        >
+          <FlagIcon className={utilityIconSize} />
+        </a>
+      )}
     </div>
   );
 }

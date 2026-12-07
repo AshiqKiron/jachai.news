@@ -2,6 +2,7 @@ import type { Story } from "@/lib/demo-data";
 import { STORY_IMAGE_PLACEHOLDER } from "@/lib/article-image-url";
 import { hasBengaliScript } from "@/lib/mixed-script-text";
 import { encodeRouteSlug } from "@/lib/route-slug";
+import { safeHttpUrl } from "@/lib/safe-url";
 import { walkbackForStory } from "@/lib/walkback-line";
 
 const DEFAULT_GITHUB_ISSUES_NEW =
@@ -123,26 +124,34 @@ export type SocialShareNetwork =
 export function buildSocialShareUrl(
   network: SocialShareNetwork,
   pageUrl: string,
-  text: string,
+  title: string,
+  body = "",
 ): string {
+  const headline = title.trim();
+  const extra = body.trim();
+  const caption = extra && extra !== headline ? `${headline}\n${extra}` : headline;
   const u = encodeURIComponent(pageUrl);
-  const t = encodeURIComponent(text);
+  const t = encodeURIComponent(caption);
+  const subject = encodeURIComponent(headline);
+  const xText = caption.length > 240 ? `${caption.slice(0, 237).trim()}...` : caption;
 
   switch (network) {
     case "facebook":
       return `https://www.facebook.com/sharer/sharer.php?u=${u}`;
     case "x":
-      return `https://twitter.com/intent/tweet?url=${u}&text=${t}`;
+      return `https://twitter.com/intent/tweet?url=${u}&text=${encodeURIComponent(xText)}`;
     case "whatsapp":
-      return `https://wa.me/?text=${encodeURIComponent(`${text} ${pageUrl}`)}`;
+      return `https://wa.me/?text=${encodeURIComponent(`${caption}\n${pageUrl}`)}`;
     case "linkedin":
       return `https://www.linkedin.com/sharing/share-offsite/?url=${u}`;
     case "telegram":
       return `https://t.me/share/url?url=${u}&text=${t}`;
     case "reddit":
-      return `https://www.reddit.com/submit?url=${u}&title=${t}`;
+      return `https://www.reddit.com/submit?url=${u}&title=${subject}`;
     case "email":
-      return `mailto:?subject=${t}&body=${encodeURIComponent(`${text}\n\n${pageUrl}`)}`;
+      return `mailto:?subject=${subject}&body=${encodeURIComponent(
+        `${extra && extra !== headline ? `${extra}\n\n` : ""}${pageUrl}`,
+      )}`;
   }
 }
 
@@ -151,7 +160,7 @@ export function buildStoryEmbedSnippet(pageUrl: string): string {
 }
 
 export function buildStoryReportIssueHref(slug: string, title: string, pageUrl: string): string {
-  const override = process.env.NEXT_PUBLIC_REPORT_ISSUES_URL?.trim();
+  const override = safeHttpUrl(process.env.NEXT_PUBLIC_REPORT_ISSUES_URL);
   if (override) {
     const sep = override.includes("?") ? "&" : "?";
     return `${override}${sep}story=${encodeRouteSlug(slug)}`;
@@ -175,13 +184,13 @@ export function buildStoryReportIssueHref(slug: string, title: string, pageUrl: 
 }
 
 const SHARE_NETWORK_COPY: Record<SocialShareNetwork, { labelEn: string; labelBn: string }> = {
-  facebook: { labelEn: "Send image on Facebook", labelBn: "ফেসবুকে ছবি পাঠান" },
-  x: { labelEn: "Send image on X", labelBn: "X-এ ছবি পাঠান" },
-  whatsapp: { labelEn: "Send image on WhatsApp", labelBn: "হোয়াটসঅ্যাপে ছবি পাঠান" },
-  linkedin: { labelEn: "Send image on LinkedIn", labelBn: "লিংকডইনে ছবি পাঠান" },
-  telegram: { labelEn: "Send image on Telegram", labelBn: "টেলিগ্রামে ছবি পাঠান" },
-  reddit: { labelEn: "Send image on Reddit", labelBn: "রেডডিটে ছবি পাঠান" },
-  email: { labelEn: "Send image by email", labelBn: "ইমেইলে ছবি পাঠান" },
+  facebook: { labelEn: "Share on Facebook", labelBn: "ফেসবুকে শেয়ার" },
+  x: { labelEn: "Share on X", labelBn: "X-এ শেয়ার" },
+  whatsapp: { labelEn: "Share on WhatsApp", labelBn: "হোয়াটসঅ্যাপে শেয়ার" },
+  linkedin: { labelEn: "Share on LinkedIn", labelBn: "লিংকডইনে শেয়ার" },
+  telegram: { labelEn: "Share on Telegram", labelBn: "টেলিগ্রামে শেয়ার" },
+  reddit: { labelEn: "Share on Reddit", labelBn: "রেডডিটে শেয়ার" },
+  email: { labelEn: "Share by email", labelBn: "ইমেইলে শেয়ার" },
 };
 
 function shareNetwork(id: SocialShareNetwork): {

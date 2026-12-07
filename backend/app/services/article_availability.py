@@ -10,6 +10,7 @@ import httpx
 from app.core.config import settings
 from app.models.article import Article
 from app.services.object_storage import ObjectStorageError, object_storage_enabled, upload_bytes
+from app.services.outbound_http import PublicFetchError, fetch_public_url
 from app.services.rss_parser import _FEED_REQUEST_HEADERS
 
 logger = logging.getLogger(__name__)
@@ -42,17 +43,18 @@ async def refresh_article_availability(article: Article) -> None:
     now = datetime.now(timezone.utc)
     article.last_availability_check = now
     try:
-        async with httpx.AsyncClient(
+        result = await fetch_public_url(
+            article.url,
+            method="HEAD",
             timeout=settings.rss_fetch_timeout_seconds,
-            follow_redirects=True,
             headers=_FEED_REQUEST_HEADERS,
-        ) as client:
-            response = await client.head(article.url)
-    except httpx.HTTPError as exc:
+            max_bytes=0,
+        )
+    except (PublicFetchError, httpx.HTTPError) as exc:
         logger.debug("availability check failed for %s: %s", article.url, exc)
         return
 
-    if response.status_code in _GONE_STATUSES:
+    if result.status_code in _GONE_STATUSES:
         article.availability_status = "gone"
         if article.removed_at is None:
             article.removed_at = now
@@ -61,7 +63,7 @@ async def refresh_article_availability(article: Article) -> None:
             await _archive_removed_snapshot(article)
         return
 
-    if response.status_code < 400:
+    if result.status_code < 400:
         article.availability_status = "ok"
         return
 

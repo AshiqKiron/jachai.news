@@ -1,4 +1,6 @@
 /** Publisher / parent company for known outlets (seed RSS names). */
+
+import { safeHttpUrl } from "@/lib/safe-url";
 export type MediaOwnerLink = {
   name: string;
   url: string;
@@ -183,10 +185,10 @@ export function mediaOwnershipFromLinks(
   parentUrl?: string | null,
 ): MediaOwnership | null {
   const name = ownerName?.trim() ?? "";
-  const url = ownerUrl?.trim() ?? "";
+  const url = safeHttpUrl(ownerUrl);
   if (!name || !url) return null;
   const parentLabel = parentName?.trim() ?? "";
-  const parentHref = parentUrl?.trim() ?? "";
+  const parentHref = safeHttpUrl(parentUrl);
   return {
     owner: { name, url },
     ...(parentLabel && parentHref ? { parent: { name: parentLabel, url: parentHref } } : {}),

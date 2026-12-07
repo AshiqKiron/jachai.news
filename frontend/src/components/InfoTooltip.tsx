@@ -4,7 +4,6 @@ import { useId, useState } from "react";
 
 type Props = {
   message: string;
-  messageBn?: string;
   /** Extra classes on the outer wrapper (e.g. shrink-0). */
   className?: string;
   /** Prefer below when a parent uses overflow scroll (e.g. feature matrix). */
@@ -13,7 +12,6 @@ type Props = {
 
 export function InfoTooltip({
   message,
-  messageBn,
   className,
   placement = "above",
 }: Props) {
@@ -58,11 +56,6 @@ export function InfoTooltip({
           }`}
         >
           <span className="block text-xs leading-snug text-white">{message}</span>
-          {messageBn ? (
-            <span className="font-bengali mt-1.5 block text-[11px] leading-snug text-neutral-200">
-              {messageBn}
-            </span>
-          ) : null}
         </span>
       ) : null}
     </span>

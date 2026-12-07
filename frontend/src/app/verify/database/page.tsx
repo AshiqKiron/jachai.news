@@ -29,9 +29,9 @@ export default async function VerifyDatabasePage() {
         <ClaimSearch />
       </ClientErrorBoundary>
 
-      <ul className="space-y-3">
+      <ul className="card-grid">
         {data.items.length === 0 ? (
-          <li className="rounded-xl border border-dashed border-zinc-800 p-8 text-sm text-zinc-500">
+          <li className="card-grid-span rounded-xl border border-dashed border-zinc-800 p-8 text-sm text-zinc-500">
             No verified claims yet.
           </li>
         ) : (

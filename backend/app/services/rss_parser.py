@@ -4,17 +4,23 @@ from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from html import unescape
 from typing import Any
+from urllib.parse import urljoin
 
 import feedparser
 import httpx
 
 from app.core.config import settings
+from app.services.ai_input_sanitizer import InputValidationError, validate_http_url
+from app.services.outbound_http import PublicFetchError, assert_public_fetch_url
 
 IMAGE_SRC_RE = re.compile(r"""<img[^>]+src=["']([^"']+)["']""", re.IGNORECASE)
 
 # Some outlets 301/302 their feed paths to a canonical URL and/or block the
 # default httpx User-Agent with a 403. Follow redirects and present a common
 # browser UA so server-side pulls match what a browser sees.
+_FEED_REDIRECTS = frozenset({301, 302, 303, 307, 308})
+_MAX_FEED_REDIRECTS = 5
+
 _FEED_REQUEST_HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
@@ -44,9 +50,10 @@ def _normalize_image_url(url: str | None) -> str | None:
     cleaned = url.strip()
     if cleaned.startswith("//"):
         cleaned = f"https:{cleaned}"
-    if not cleaned.startswith(("http://", "https://")):
+    try:
+        return validate_http_url(cleaned)
+    except InputValidationError:
         return None
-    return cleaned[:2048]
 
 
 def _image_from_html(html: str | None) -> str | None:
@@ -200,6 +207,10 @@ def _parse_feed_body(body: str) -> list[ParsedFeedItem]:
         title = _plain_feed_text(getattr(entry, "title", None))
         if not link or not title:
             continue
+        try:
+            safe_link = validate_http_url(str(link).strip())
+        except InputValidationError:
+            continue
 
         published_at: datetime | None = None
         if published := getattr(entry, "published", None):
@@ -215,7 +226,7 @@ def _parse_feed_body(body: str) -> list[ParsedFeedItem]:
         items.append(
             ParsedFeedItem(
                 title=title,
-                url=link.strip(),
+                url=safe_link,
                 excerpt=excerpt_text,
                 image_url=extract_entry_image_url(entry, excerpt_text),
                 published_at=published_at,
@@ -229,6 +240,25 @@ def _parse_feed_body(body: str) -> list[ParsedFeedItem]:
     return items
 
 
+async def _get_feed_response(
+    http: httpx.AsyncClient,
+    feed_url: str,
+    headers: dict[str, str],
+) -> httpx.Response:
+    """Follow public redirects only. A hop onto a private host is refused before the request."""
+    current = await assert_public_fetch_url(feed_url)
+    for hop in range(_MAX_FEED_REDIRECTS + 1):
+        response = await http.get(current, headers=headers, follow_redirects=False)
+        if response.status_code not in _FEED_REDIRECTS:
+            return response
+        location = response.headers.get("location")
+        if not location or hop == _MAX_FEED_REDIRECTS:
+            raise PublicFetchError("Too many redirects.")
+        target = urljoin(current, location.strip())
+        current = await assert_public_fetch_url(target)
+    raise PublicFetchError("Too many redirects.")
+
+
 async def fetch_feed(
     feed_url: str,
     *,
@@ -239,16 +269,18 @@ async def fetch_feed(
     """GET one feed. A stored ETag or Last-Modified is sent so an unchanged feed returns 304.
 
     Article HTML is not downloaded here — only the feed document.
+    Redirects are followed only when the next host is a public http(s) URL.
     """
     owns_client = client is None
     http = client or httpx.AsyncClient(
         timeout=settings.rss_fetch_timeout_seconds,
-        follow_redirects=True,
+        follow_redirects=False,
     )
     try:
-        response = await http.get(
+        response = await _get_feed_response(
+            http,
             feed_url,
-            headers=_conditional_headers(etag=etag, last_modified=last_modified),
+            _conditional_headers(etag=etag, last_modified=last_modified),
         )
         if response.status_code == 304:
             return FeedFetchResult(

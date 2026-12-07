@@ -1,9 +1,11 @@
+import { safeImageSrc } from "@/lib/safe-url";
+
 /** Static fallback when RSS / cluster payloads omit `image_url`. */
+
 export const STORY_IMAGE_PLACEHOLDER = "/story-placeholder.svg";
 
 export function resolveArticleImageUrl(imageUrl?: string | null): string {
-  const trimmed = imageUrl?.trim();
-  return trimmed ? trimmed : STORY_IMAGE_PLACEHOLDER;
+  return safeImageSrc(imageUrl, STORY_IMAGE_PLACEHOLDER);
 }
 
 export function resolveStoryLeadImageUrl(story: {
@@ -11,10 +13,8 @@ export function resolveStoryLeadImageUrl(story: {
   articles: { imageUrl?: string }[];
 }): string {
   for (const article of story.articles) {
-    const trimmed = article.imageUrl?.trim();
-    if (trimmed && trimmed !== STORY_IMAGE_PLACEHOLDER) {
-      return trimmed;
-    }
+    const safe = safeImageSrc(article.imageUrl, STORY_IMAGE_PLACEHOLDER);
+    if (safe !== STORY_IMAGE_PLACEHOLDER) return safe;
   }
   return STORY_IMAGE_PLACEHOLDER;
 }

@@ -17,6 +17,7 @@ khatinews.com uses **one Supabase Postgres** for **auth**, **Pro**, user activit
   - `20251112031500_subscription_plan_day_pass.sql` — adds `subscription_plan` value **`day`** (24-hour Pro pass; checkout still service-role)
   - `20251112190000_user_story_activity.sql` — `story_follows`, `story_read_events`, `article_click_events` (synced from PWA when signed in)
   - `20251201120000_lock_news_tables_postgrest.sql` — RLS + revoke on news/ops tables (`articles`, `clusters`, …) so anon key cannot read/write via PostgREST (FastAPI pooler only)
+  - `20251208120000_lock_news_tables_postgrest.sql` — same lock for every later public table that is not a user table (`feed_pull_cache`, `ingest_runs`, …), including `service_role`. API boot applies the same revoke in **`014_lock_client_roles.sql`**
 - **Hosted project**: [dashboard](https://supabase.com/dashboard/project/xbadshfnetqzpvdavaef) — project ref `xbadshfnetqzpvdavaef` (`supabase link --project-ref xbadshfnetqzpvdavaef`)
 - Frontend types: `frontend/src/lib/database.types.ts` — **keep in sync** when migrations change
 

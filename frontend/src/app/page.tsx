@@ -8,7 +8,7 @@ export const dynamic = "force-static";
 export default function HomePage() {
   return (
     <div className="space-y-10 pb-4">
-      <section className="max-w-2xl">
+      <section className="max-w-2xl xl:max-w-3xl">
         <h1 className="page-hero-title font-bengali">
           একই খবর, বিভিন্ন কণ্ঠ।
         </h1>

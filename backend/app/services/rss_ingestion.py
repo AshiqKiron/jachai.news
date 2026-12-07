@@ -16,6 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.database_url import public_exception_text
 from app.data.bd_sources_seed import BD_SOURCE_SEED
 from app.models.article import Article
 from app.models.cluster import Cluster
@@ -42,7 +43,6 @@ logger = logging.getLogger(__name__)
 
 CLUSTER_LOOKBACK_HOURS = 72
 CLUSTER_SIMILARITY_THRESHOLD = 0.42
-INGEST_STATEMENT_TIMEOUT = "180s"
 _BENGALI_UNICODE_RANGE = range(0x0980, 0x09FF + 1)
 
 # Extra section feeds that belong to the same outlet (keyed by seed source name).
@@ -689,7 +689,7 @@ async def persist_feed_items(
 
 
 async def _begin_ingest_transaction(session: AsyncSession) -> None:
-    await session.execute(text(f"SET LOCAL statement_timeout TO '{INGEST_STATEMENT_TIMEOUT}'"))
+    await session.execute(text("SET LOCAL statement_timeout TO '180s'"))
 
 
 def _append_source_outcome(
@@ -871,14 +871,14 @@ async def run_rss_ingest(
                 await session.rollback()
                 await _begin_ingest_transaction(session)
                 match_index = await load_cluster_match_index(session, since)
-                message = f"{source_name}: {exc}"
-                result.errors.append(message)
+                detail = public_exception_text(exc)
+                result.errors.append(f"{source_name}: {detail}")
                 result.source_outcomes.append(
                     IngestSourceOutcomeRow(
                         source_id=source_id,
                         name=source_name,
                         status="failed",
-                        error=str(exc),
+                        error=detail,
                     )
                 )
         done += 1
@@ -892,13 +892,14 @@ async def run_rss_ingest(
             await _begin_ingest_transaction(session)
             match_index = await load_cluster_match_index(session, since)
             await session.commit()
-            result.errors.append(f"{source_name} (commit): {exc}")
+            detail = public_exception_text(exc)
+            result.errors.append(f"{source_name} (commit): {detail}")
             result.source_outcomes.append(
                 IngestSourceOutcomeRow(
                     source_id=source_id,
                     name=source_name,
                     status="failed",
-                    error=str(exc),
+                    error=detail,
                 )
             )
 
@@ -909,5 +910,5 @@ async def run_rss_ingest(
     except Exception as exc:  # noqa: BLE001
         logger.exception("Cross-language cluster merge failed")
         await session.rollback()
-        result.errors.append(f"Cross-language merge: {exc}")
+        result.errors.append(f"Cross-language merge: {public_exception_text(exc)}")
     return result

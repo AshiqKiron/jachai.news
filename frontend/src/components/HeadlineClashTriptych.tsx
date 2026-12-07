@@ -1,4 +1,5 @@
 import { ArticleImage } from "@/components/ArticleImage";
+import { OutboundLink } from "@/components/OutboundLink";
 import { resolveArticleImageUrl } from "@/lib/article-image-url";
 import { SourceOwnershipLine } from "@/components/SourceOwnershipLine";
 import type { ArticleWithSource } from "@/lib/coverage";
@@ -118,14 +119,12 @@ export function HeadlineClashTriptych({ articles }: Props) {
                   <h3 className="mt-2 flex-1 break-words font-display text-base leading-snug text-zinc-50">
                     {article.headline}
                   </h3>
-                  <a
+                  <OutboundLink
                     href={article.url}
-                    target="_blank"
-                    rel="noreferrer"
                     className="mt-3 text-xs font-medium text-accent hover:underline"
                   >
                     উৎসে পড়ুন →
-                  </a>
+                  </OutboundLink>
                 </>
               ) : (
                 <p className="mt-3 flex-1 text-sm italic text-zinc-600">এই ঝুঁকে এখনো কভার নেই</p>

@@ -7,11 +7,12 @@ import logging
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 
-import feedparser
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.source import Source
-from app.services.rss_parser import ParsedFeedItem
+from app.services.ai_input_sanitizer import InputValidationError, validate_http_url
+from app.services.article_enrichment import strip_html_to_text
+from app.services.rss_parser import ParsedFeedItem, _normalize_image_url, _parse_feed_body
 from app.services.rss_ingestion import IngestResult, persist_feed_items
 
 logger = logging.getLogger(__name__)
@@ -47,19 +48,25 @@ def _parse_published(value: str | None) -> datetime | None:
 def _normalize_json_row(row: object) -> ParsedFeedItem | None:
     if not isinstance(row, dict):
         return None
-    title = (row.get("title") or row.get("headline") or "").strip()
-    url = (row.get("link") or row.get("url") or row.get("articleUrl") or "").strip()
-    if not title or not url:
+    raw_title = row.get("title") or row.get("headline") or ""
+    title = strip_html_to_text(raw_title) if isinstance(raw_title, str) else None
+    raw_url = row.get("link") or row.get("url") or row.get("articleUrl") or ""
+    url = raw_url.strip() if isinstance(raw_url, str) else ""
+    try:
+        safe_url = validate_http_url(url) if url else ""
+    except InputValidationError:
+        return None
+    if not title or not safe_url:
         return None
     excerpt = row.get("excerpt") or row.get("summary") or row.get("description")
-    excerpt_text = excerpt.strip() if isinstance(excerpt, str) and excerpt.strip() else None
+    excerpt_text = strip_html_to_text(excerpt) if isinstance(excerpt, str) else None
     image = row.get("imageUrl") or row.get("image_url") or row.get("image")
-    image_url = image.strip() if isinstance(image, str) and image.strip() else None
+    image_url = _normalize_image_url(image) if isinstance(image, str) else None
     pub = row.get("pubDate") or row.get("published_at") or row.get("publishedAt")
     pub_text = pub.strip() if isinstance(pub, str) else None
     return ParsedFeedItem(
         title=title,
-        url=url,
+        url=safe_url,
         excerpt=excerpt_text,
         image_url=image_url,
         published_at=_parse_published(pub_text),
@@ -85,34 +92,7 @@ def _items_from_json_payload(data: object) -> list[ParsedFeedItem]:
 
 
 def _items_from_feed_xml(text: str) -> list[ParsedFeedItem]:
-    parsed = feedparser.parse(text)
-    items: list[ParsedFeedItem] = []
-    for entry in parsed.entries:
-        link = getattr(entry, "link", None)
-        title = getattr(entry, "title", None)
-        if not link or not title:
-            continue
-        excerpt = getattr(entry, "summary", None) or getattr(entry, "description", None)
-        excerpt_text = excerpt.strip() if isinstance(excerpt, str) else None
-        published_at = None
-        if published := getattr(entry, "published", None):
-            published_at = _parse_published(str(published))
-        image_url = None
-        for key in ("image_url", "image"):
-            raw = getattr(entry, key, None)
-            if isinstance(raw, str) and raw.strip():
-                image_url = raw.strip()[:2048]
-                break
-        items.append(
-            ParsedFeedItem(
-                title=title.strip(),
-                url=link.strip(),
-                excerpt=excerpt_text,
-                image_url=image_url,
-                published_at=published_at,
-            )
-        )
-    return items
+    return _parse_feed_body(text)
 
 
 def parse_uploaded_feed_file(content: bytes, filename: str) -> list[ParsedFeedItem]:

@@ -153,7 +153,7 @@ export function MyNewsBiasDashboard({ displayName, isPro, proKnown }: Props) {
 
   return (
     <div className="space-y-8 pb-4">
-      <div className="flex gap-6 border-b border-zinc-800">
+      <div className="flex flex-wrap gap-x-6 gap-y-2 border-b border-zinc-800">
         {(
           [
             { id: "mine" as const, labelEn: "My News Bias", labelBn: "আমার নিউজ bias" },
@@ -205,7 +205,7 @@ export function MyNewsBiasDashboard({ displayName, isPro, proKnown }: Props) {
       {isPro ? <ProfileSavedNewsSection isPro={isPro} proKnown={proKnown} /> : null}
 
       {isPro ? (
-        <>
+        <div className="grid gap-8 2xl:grid-cols-2">
           <StoriesReadChart demo={tab === "demo"} historyVersion={historyVersion} />
           <NewsOwnershipBreakdown
             demo={tab === "demo"}
@@ -214,7 +214,7 @@ export function MyNewsBiasDashboard({ displayName, isPro, proKnown }: Props) {
           />
           <TopicInsightsSection demo={tab === "demo"} historyVersion={historyVersion} />
           <ProfileFollowSection demo={tab === "demo"} isPro={isPro} proKnown={proKnown} />
-        </>
+        </div>
       ) : null}
 
       {isPro && tab === "mine" ? (

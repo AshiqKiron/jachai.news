@@ -10,7 +10,7 @@ export const runtime = "nodejs";
 
 type RouteContext = { params: Promise<{ slug: string }> };
 
-/** Session-aware square card. Pro responses include names or quoted lines. */
+/** Session-aware square card. The walk-back line is on every card. Pro responses add names or quoted lines when there is no walk-back. */
 export async function GET(_request: Request, context: RouteContext) {
   const slug = decodeRouteSlug((await context.params).slug);
   const resolved = await resolveStoryBySlugDirect(slug);

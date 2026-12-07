@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { safeAuthRedirectPath } from "@/lib/safe-url";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export async function GET(request: Request) {
@@ -21,6 +22,6 @@ export async function GET(request: Request) {
     return NextResponse.redirect(`${origin}/sign-in?error=auth_callback_failed`);
   }
 
-  const safeNext = next.startsWith("/") ? next : "/";
-  return NextResponse.redirect(`${origin}${safeNext}`);
+  const safeNext = safeAuthRedirectPath(next, "/");
+  return NextResponse.redirect(new URL(safeNext, origin));
 }

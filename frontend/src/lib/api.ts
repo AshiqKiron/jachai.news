@@ -1,6 +1,7 @@
 import { resolveApiBase } from "@/lib/api-base";
 import { API_FETCH_TIMEOUT_MS, API_LISTING_TIMEOUT_MS, fetchJsonSafe } from "@/lib/api-resilience";
 import { encodeRouteSlug } from "@/lib/route-slug";
+import { safeHttpUrl } from "@/lib/safe-url";
 
 function apiBase(): string {
   return resolveApiBase();
@@ -79,6 +80,28 @@ export type NewsSourceRef = {
   name: string;
 };
 
+function optionalPublicUrl(value: string | null | undefined): string | null | undefined {
+  if (value == null) return value;
+  return safeHttpUrl(value);
+}
+
+export function sanitizeArticle(article: Article): Article {
+  return {
+    ...article,
+    url: safeHttpUrl(article.url) ?? "",
+    image_url: optionalPublicUrl(article.image_url),
+    owner_url: optionalPublicUrl(article.owner_url),
+    parent_url: optionalPublicUrl(article.parent_url),
+    social_preview_image_url: optionalPublicUrl(article.social_preview_image_url),
+    archive_snapshot_url: optionalPublicUrl(article.archive_snapshot_url),
+  };
+}
+
+function sanitizeCluster(cluster: Cluster): Cluster {
+  if (!cluster.articles?.length) return cluster;
+  return { ...cluster, articles: cluster.articles.map(sanitizeArticle) };
+}
+
 async function apiGet<T>(path: string): Promise<T> {
   const result = await fetchJsonSafe<T>(`${apiBase()}${path}`, { next: { revalidate: 60 } });
   if (!result.ok) {
@@ -98,16 +121,25 @@ export async function tryApiGet<T>(path: string, timeoutMs = API_LISTING_TIMEOUT
 export function fetchArticles(limit = 12, sourceId?: number) {
   const params = new URLSearchParams({ limit: String(limit) });
   if (sourceId !== undefined) params.set("source_id", String(sourceId));
-  return apiGet<{ items: Article[]; total: number }>(`/articles?${params.toString()}`);
+  return apiGet<{ items: Article[]; total: number }>(`/articles?${params.toString()}`).then((data) => ({
+    ...data,
+    items: (data.items ?? []).map(sanitizeArticle),
+  }));
 }
 
 export function fetchClusters(limit = 12, offset = 0) {
   const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
-  return apiGet<{ items: Cluster[]; total: number }>(`/clusters?${params.toString()}`);
+  return apiGet<{ items: Cluster[]; total: number }>(`/clusters?${params.toString()}`).then((data) => ({
+    ...data,
+    items: (data.items ?? []).map(sanitizeCluster),
+  }));
 }
 
 export function fetchRumors(limit = 12) {
-  return apiGet<{ items: Article[]; total: number }>(`/rumors?limit=${limit}`);
+  return apiGet<{ items: Article[]; total: number }>(`/rumors?limit=${limit}`).then((data) => ({
+    ...data,
+    items: (data.items ?? []).map(sanitizeArticle),
+  }));
 }
 
 export function fetchBiasOverview() {
@@ -115,10 +147,11 @@ export function fetchBiasOverview() {
 }
 
 export async function tryFetchClusterBySlug(slug: string): Promise<ClusterDetail | null> {
-  return tryApiGet<ClusterDetail>(
+  const detail = await tryApiGet<ClusterDetail>(
     `/clusters/${encodeRouteSlug(slug)}`,
     API_FETCH_TIMEOUT_MS,
   );
+  return detail ? (sanitizeCluster(detail) as ClusterDetail) : null;
 }
 
 export async function fetchArticlesFeed(
@@ -134,7 +167,11 @@ export async function fetchArticlesFeed(
     timeoutMs,
   );
   if (!data) return { items: [], total: 0, fromApi: false };
-  return { items: data.items ?? [], total: data.total ?? 0, fromApi: true };
+  return {
+    items: (data.items ?? []).map(sanitizeArticle),
+    total: data.total ?? 0,
+    fromApi: true,
+  };
 }
 
 export async function fetchCustomSourcesFeed(): Promise<{ items: NewsSourceRef[]; fromApi: boolean }> {

@@ -16,7 +16,7 @@ export function StoryTabs({ story, articles }: Props) {
   return (
     <div className="min-w-0 mt-8">
       {hasArticles ? (
-        <StoryCoverageBlock story={story} className="mb-5 max-w-3xl" />
+        <StoryCoverageBlock story={story} className="mb-5 max-w-3xl xl:max-w-4xl min-[1920px]:max-w-5xl" />
       ) : null}
 
       <PerspectiveComparison story={story} articles={articles} />

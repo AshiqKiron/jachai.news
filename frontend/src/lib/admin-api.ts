@@ -11,7 +11,7 @@ import {
   startAdminIngest,
   type StartAdminIngestResult,
 } from "@/lib/admin-ingest-server";
-import type { AdminIngestSchedule, AdminSourceStat, IngestResponse } from "@/lib/admin-types";
+import type { AdminIngestRun, AdminIngestSchedule, AdminSourceStat, IngestResponse } from "@/lib/admin-types";
 
 export { fetchAdminIngestJobStatus, startAdminIngest, type StartAdminIngestResult };
 
@@ -49,6 +49,7 @@ export type AdminOverview = {
   groq_configured: boolean;
   gemini_configured: boolean;
   ingest_schedule: AdminIngestSchedule;
+  recent_ingest_runs?: AdminIngestRun[];
 };
 
 export async function fetchAdminOverview(): Promise<AdminOverview | null> {
@@ -102,6 +103,15 @@ export async function triggerAdminIngest(): Promise<IngestResponse> {
     return pollIngestJob(started.accepted.job_id);
   }
   return started.result;
+}
+
+export async function fetchAdminIngestRuns(): Promise<AdminIngestRun[] | null> {
+  const result = await fetchJsonSafe<AdminIngestRun[]>(`${API_BASE}/admin/ingest-runs`, {
+    headers: adminHeaders(),
+    cache: "no-store",
+    timeoutMs: API_LISTING_TIMEOUT_MS,
+  });
+  return result.ok ? result.data : null;
 }
 
 export async function fetchAdminIngestSchedule(): Promise<AdminIngestSchedule | null> {

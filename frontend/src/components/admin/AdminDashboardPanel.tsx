@@ -11,6 +11,7 @@ import type { AdminOverview } from "@/lib/admin-api";
 import { collectAdminIssues, countIssuesBySeverity, type AdminIssue } from "@/lib/admin-issues";
 import type { AdminSystemInfo } from "@/lib/admin-system-info";
 import { DEV_BACKEND_ORIGIN } from "@/lib/api-base";
+import { safeHttpUrl } from "@/lib/safe-url";
 
 const TABS = [
   { id: "overview", label: "Overview" },
@@ -68,8 +69,10 @@ export function AdminDashboardPanel({
     apiHealthy: initialApiHealthy,
   }));
   const [loadError, setLoadError] = useState(false);
-  const openApiDocs =
-    process.env.NEXT_PUBLIC_BACKEND_DOCS_URL ?? `${DEV_BACKEND_ORIGIN}/docs`;
+  const openApiDocs = safeHttpUrl(
+    process.env.NEXT_PUBLIC_BACKEND_DOCS_URL ?? `${DEV_BACKEND_ORIGIN}/docs`,
+    { allowPrivate: true },
+  );
 
   const load = useCallback(async () => {
     try {
@@ -159,7 +162,7 @@ export function AdminDashboardPanel({
 
       {tab === "overview" ? (
         <div className="space-y-8">
-          <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <section className="stat-grid">
             <StatCard
               label="API"
               value={apiHealthy ? "Healthy" : "Unreachable"}
@@ -188,7 +191,7 @@ export function AdminDashboardPanel({
             </p>
           ) : null}
 
-          <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <section className="stat-grid">
             <button
               type="button"
               onClick={() => goToTab("general")}
@@ -276,6 +279,7 @@ export function AdminDashboardPanel({
           <ClientErrorBoundary title="Ingest panel could not load">
             <AdminIngestPanel
               initialSchedule={overview?.ingest_schedule ?? null}
+              initialRuns={overview?.recent_ingest_runs ?? []}
               sources={overview?.sources ?? []}
             />
           </ClientErrorBoundary>
@@ -344,9 +348,16 @@ export function AdminDashboardPanel({
             <h2 className="text-sm font-medium uppercase tracking-widest text-zinc-500">Links</h2>
             <ul className="mt-3 space-y-2">
               <li>
-                <a className="text-accent hover:underline" href={openApiDocs}>
-                  OpenAPI docs
-                </a>
+                {openApiDocs ? (
+                  <a
+                    className="text-accent hover:underline"
+                    href={openApiDocs}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    OpenAPI docs
+                  </a>
+                ) : null}
               </li>
               <li>
                 <Link className="text-accent hover:underline" href="/browse">

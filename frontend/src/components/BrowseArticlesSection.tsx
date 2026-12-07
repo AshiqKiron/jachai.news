@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { ArticleImage } from "@/components/ArticleImage";
 import { LoadMoreButton } from "@/components/LoadMoreButton";
+import { OutboundLink } from "@/components/OutboundLink";
 import type { Article } from "@/lib/api";
 import { resolveArticleImageUrl } from "@/lib/article-image-url";
 import { FEED_PAGE_SIZE } from "@/lib/subscription-features";
@@ -63,26 +64,21 @@ export function BrowseArticlesSection({ initialArticles, total }: Props) {
   return (
     <section>
       <h2 className="mb-3 text-sm font-medium uppercase tracking-widest text-zinc-500">Latest articles (API)</h2>
-      <ul className="divide-y divide-zinc-800 rounded-xl border border-zinc-800">
+      <ul className="card-grid">
         {articles.map((article) => (
-          <li key={article.id} className="px-4 py-3">
+          <li key={article.id} className="rounded-xl border border-zinc-800 bg-ink-900/40 px-4 py-3">
             <div className="flex gap-3">
-              <a
-                href={article.url}
-                target="_blank"
-                rel="noreferrer"
-                className="shrink-0 overflow-hidden rounded-lg"
-              >
+              <OutboundLink href={article.url} className="shrink-0 overflow-hidden rounded-lg">
                 <ArticleImage
                   src={resolveArticleImageUrl(article.image_url)}
                   alt=""
                   className="h-16 w-24 object-cover"
                 />
-              </a>
+              </OutboundLink>
               <div className="min-w-0 flex-1">
-                <a href={article.url} target="_blank" rel="noreferrer" className="font-medium text-zinc-100">
+                <OutboundLink href={article.url} className="font-medium text-zinc-100">
                   {article.title}
-                </a>
+                </OutboundLink>
                 {article.excerpt ? (
                   <p className="mt-1 line-clamp-2 text-sm text-zinc-500">{article.excerpt}</p>
                 ) : null}

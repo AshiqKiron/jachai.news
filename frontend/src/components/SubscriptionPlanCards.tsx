@@ -32,7 +32,7 @@ function PlanFeatureStatusIcon({ included }: { included: boolean }) {
 
   return (
     <svg
-      className="mt-0.5 h-4 w-4 shrink-0 text-zinc-600"
+      className="mt-0.5 h-4 w-4 shrink-0 text-red-600"
       viewBox="0 0 20 20"
       fill="currentColor"
       aria-hidden
@@ -46,10 +46,19 @@ function PlanFeatureStatusIcon({ included }: { included: boolean }) {
   );
 }
 
+function rowsForPlan(plan: "free" | "pro") {
+  if (plan !== "free") return SUBSCRIPTION_FEATURE_MATRIX;
+  return [...SUBSCRIPTION_FEATURE_MATRIX].sort((a, b) => {
+    const aCrossed = a.free === "yes" ? 0 : 1;
+    const bCrossed = b.free === "yes" ? 0 : 1;
+    return aCrossed - bCrossed;
+  });
+}
+
 function PlanFeatureList({ plan }: { plan: "free" | "pro" }) {
   return (
     <ul className="space-y-3">
-      {SUBSCRIPTION_FEATURE_MATRIX.map((row) => {
+      {rowsForPlan(plan).map((row) => {
         const tier = plan === "free" ? row.free : row.pro;
         const included = tier === "yes";
 
@@ -57,12 +66,8 @@ function PlanFeatureList({ plan }: { plan: "free" | "pro" }) {
           <li key={row.id} className="flex items-start gap-2.5">
             <PlanFeatureStatusIcon included={included} />
             <div className="flex min-w-0 flex-1 items-start gap-1">
-              {row.tooltip ? (
-                <InfoTooltip
-                  className="mt-0.5 shrink-0"
-                  message={row.tooltip}
-                  messageBn={row.tooltipBn}
-                />
+              {plan === "pro" && row.tooltip ? (
+                <InfoTooltip className="mt-0.5 shrink-0" message={row.tooltip} />
               ) : null}
               <p
                 className={`min-w-0 text-sm font-medium ${included ? "text-zinc-100" : "text-zinc-500"}`}
@@ -88,7 +93,7 @@ export function SubscriptionPlanCards({ onBuyPro }: Props) {
   const yearlySavings = getYearlyPlanSavings();
 
   return (
-    <div className="mx-auto grid w-full max-w-4xl gap-5 sm:gap-6 lg:max-w-5xl lg:grid-cols-2 lg:gap-x-6 lg:gap-y-0">
+    <div className="plans-frame grid gap-5 sm:gap-6 lg:grid-cols-2 lg:gap-x-6 lg:gap-y-0">
       <article className="flex flex-col rounded-xl border border-zinc-800 bg-zinc-900/40 lg:row-span-2 lg:grid lg:grid-rows-subgrid">
         <header className="border-b border-zinc-800 px-5 py-4">
           <h2 className="font-display text-xl text-zinc-50">Free</h2>
@@ -140,7 +145,7 @@ export function SubscriptionPlanCards({ onBuyPro }: Props) {
             <button
               type="button"
               onClick={onBuyPro}
-              className="w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-white hover:bg-accent-dark dark:!bg-red-600 dark:hover:!bg-red-700 dark:!text-white dark:hover:!text-white"
+              className="pro-cta w-full rounded-lg px-4 py-2.5 text-sm font-medium"
             >
               Buy Pro
             </button>

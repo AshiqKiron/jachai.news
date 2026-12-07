@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 
 import { ApiDegradedBanner } from "@/components/ApiDegradedBanner";
+import { ArticleImage } from "@/components/ArticleImage";
 import { ClientErrorBoundary } from "@/components/ClientErrorBoundary";
 import { BlindspotBanner } from "@/components/BlindspotBanner";
 import { AntiClickbaitSummaryPanel } from "@/components/AntiClickbaitSummaryPanel";
@@ -15,6 +16,7 @@ import { TakenDownVault } from "@/components/TakenDownVault";
 import { WalkbackPin } from "@/components/WalkbackPin";
 import { FirstHeadlineCards } from "@/components/FirstHeadlineCard";
 import { StoryDetailMetaBar } from "@/components/StoryDetailMetaBar";
+import { STORY_IMAGE_PLACEHOLDER, resolveStoryLeadImageUrl } from "@/lib/article-image-url";
 import { applyBlindspotDetection, type BlindspotAxisPerspective } from "@/lib/blindspot";
 import { analyzePartiality } from "@/lib/partiality";
 import { type Story } from "@/lib/demo-data";
@@ -30,6 +32,7 @@ import { isStoryFollowed, toggleStoryFollowed } from "@/lib/followed-stories";
 import { clusterBiasScore } from "@/lib/partiality";
 import { readingTopicIdForStory, recordStoryRead } from "@/lib/reading-history";
 import { pickSharpestRevealKind } from "@/lib/story-share-card";
+import { buildStoryShareDescription, buildStoryShareTitle } from "@/lib/story-share";
 import { walkbackForStory } from "@/lib/walkback-line";
 import { etagFromContentFingerprint } from "@/lib/feed-etag";
 import { decodeRouteSlug, encodeRouteSlug } from "@/lib/route-slug";
@@ -166,22 +169,42 @@ export function StoryDetailPanel({ slug: slugParam, initialStory = null }: Props
   const summaryBullets = story.summaryBullets ?? [];
   const subtitle = storySubtitle(story.title, story.titleBn);
   const walkback = walkbackForStory(story);
+  const shareTitle = buildStoryShareTitle(story);
+  const shareText = walkback?.sentence.trim() || buildStoryShareDescription(story);
   const showProDetail = proKnown && isPro;
+  const leadImage = resolveStoryLeadImageUrl(story);
+  const showLeadImage = leadImage !== STORY_IMAGE_PLACEHOLDER;
+  const leadSourceName = showLeadImage
+    ? story.articles.find((article) => article.imageUrl?.trim() === leadImage)?.sourceName
+    : undefined;
   return (
     <>
       {fromApi && story.articles.length === 0 ? <ApiDegradedBanner compact /> : null}
 
-      <header className="max-w-3xl space-y-5">
+      <header className="max-w-3xl space-y-5 xl:max-w-4xl">
+        {showLeadImage ? (
+          <figure>
+            <ArticleImage
+              src={leadImage}
+              alt=""
+              loading="eager"
+              className="aspect-[16/9] w-full rounded-xl object-cover"
+            />
+            {leadSourceName ? (
+              <figcaption className="mt-1.5 text-xs text-zinc-500">{leadSourceName}</figcaption>
+            ) : null}
+          </figure>
+        ) : null}
         <TakenDownVault articles={articles} showOriginal={showProDetail} />
         {walkback ? (
           <WalkbackPin sentence={walkback.sentence} sourceName={walkback.sourceName} />
         ) : null}
-        {walkback && showProDetail ? (
+        {walkback ? (
           <WalkbackShareTeaser
             slug={slug}
             sentence={walkback.sentence}
-            isPro={isPro}
-            proKnown={proKnown}
+            shareTitle={shareTitle}
+            shareText={shareText}
           />
         ) : null}
         <h1 lang={hasBengaliScript(story.titleBn) ? "bn" : "en"} className="page-title-lg story-title-bn">
@@ -189,7 +212,7 @@ export function StoryDetailPanel({ slug: slugParam, initialStory = null }: Props
         </h1>
         {subtitle ? <p className="text-base leading-snug text-zinc-500">{subtitle}</p> : null}
         {summaryBullets.length > 0 ? (
-          <AntiClickbaitSummaryPanel bullets={summaryBullets} className="max-w-3xl" />
+          <AntiClickbaitSummaryPanel bullets={summaryBullets} />
         ) : story.summaryBn ? (
           <p className="text-sm leading-relaxed text-zinc-400">{story.summaryBn}</p>
         ) : null}
@@ -197,11 +220,8 @@ export function StoryDetailPanel({ slug: slugParam, initialStory = null }: Props
         <StoryDetailMetaBar
           story={story}
           slug={slug}
-          shareTitle={
-            showProDetail && walkback
-              ? walkback.sentence
-              : story.title || story.titleBn
-          }
+          shareTitle={shareTitle}
+          shareText={shareText}
           titleBn={story.titleBn}
           isPro={isPro}
           proKnown={proKnown}
@@ -242,7 +262,8 @@ export function StoryDetailPanel({ slug: slugParam, initialStory = null }: Props
 function StoryDetailSkeleton() {
   return (
     <div className="animate-pulse space-y-8">
-      <header className="max-w-3xl space-y-4">
+      <header className="max-w-3xl space-y-4 xl:max-w-4xl">
+        <div className="aspect-[16/9] w-full rounded-xl bg-zinc-800/70" />
         <div className="h-3 w-40 rounded bg-zinc-800" />
         <div className="h-10 w-full max-w-2xl rounded bg-zinc-800" />
         <div className="h-6 w-3/4 max-w-xl rounded bg-zinc-800/80" />

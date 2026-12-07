@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 
 import { ArticleImage } from "@/components/ArticleImage";
+import { OutboundLink } from "@/components/OutboundLink";
 import { SourceDigestPanel } from "@/components/SourceDigestPanel";
 import { SourceOwnershipLine } from "@/components/SourceOwnershipLine";
 import { resolveArticleImageUrl } from "@/lib/article-image-url";
@@ -86,13 +87,13 @@ function ArticleFeedList({
                   />
                 </div>
               ) : (
-                <a href={article.url} target="_blank" rel="noreferrer" className="shrink-0">
+                <OutboundLink href={article.url} className="shrink-0">
                   <ArticleImage
                     src={resolveArticleImageUrl(article.imageUrl)}
                     alt=""
                     className="h-16 w-24 rounded-lg object-cover"
                   />
-                </a>
+                </OutboundLink>
               )}
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -117,14 +118,12 @@ function ArticleFeedList({
                     <p className="mt-1 text-sm text-amber-800 dark:text-amber-100">{removalLineEn(removedAt)}</p>
                   </>
                 ) : (
-                  <a
+                  <OutboundLink
                     href={article.url}
-                    target="_blank"
-                    rel="noreferrer"
                     className="mt-1.5 block text-sm leading-snug text-zinc-200 line-clamp-3 hover:text-zinc-50"
                   >
                     {article.headline}
-                  </a>
+                  </OutboundLink>
                 )}
               </div>
             </div>

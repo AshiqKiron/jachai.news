@@ -146,7 +146,7 @@ RLS protects user tables for browser clients. The backend uses the **postgres** 
 | `extension "vector" does not exist` | Run `CREATE EXTENSION vector` in SQL Editor |
 | Too many connections | Use **6543 pooler** + `DATABASE_POOL_MODE=pgbouncer` |
 | Auth works, feed empty | Check `DATABASE_POOLER_URL`, run `npm run ingest:backend` |
-| SSL errors (some hosts) | Add `?sslmode=require` to the URI if needed |
+| SSL errors | Remote hosts always verify TLS with the public CA bundle plus the pinned Supabase root (`backend/app/core/certs/supabase-root-2021.pem`). `sslmode=disable` and `DATABASE_SSL_INSECURE` are refused for remote hosts. |
 
 ---
 

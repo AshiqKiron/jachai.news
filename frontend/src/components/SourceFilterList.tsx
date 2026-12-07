@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 
 import { ArticleImage } from "@/components/ArticleImage";
+import { OutboundLink } from "@/components/OutboundLink";
 import { SourceOwnershipLine } from "@/components/SourceOwnershipLine";
 import { resolveArticleImageUrl } from "@/lib/article-image-url";
 import type { ArticleWithSource } from "@/lib/coverage";
@@ -43,18 +44,13 @@ export function SourceFilterList({ articles }: Props) {
         {filtered.map((article) => (
           <li key={`${article.sourceId}-${article.headline}`} className="px-4 py-3">
             <div className="flex gap-3">
-              <a
-                href={article.url}
-                target="_blank"
-                rel="noreferrer"
-                className="shrink-0 overflow-hidden rounded-lg"
-              >
+              <OutboundLink href={article.url} className="shrink-0 overflow-hidden rounded-lg">
                 <ArticleImage
                   src={resolveArticleImageUrl(article.imageUrl)}
                   alt=""
                   className="h-16 w-24 object-cover"
                 />
-              </a>
+              </OutboundLink>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-medium text-zinc-200">{article.sourceName}</span>
@@ -63,14 +59,12 @@ export function SourceFilterList({ articles }: Props) {
                   </span>
                 </div>
                 <SourceOwnershipLine ownership={article.mediaOwnership} className="mt-0.5" />
-                <a
+                <OutboundLink
                   href={article.url}
-                  target="_blank"
-                  rel="noreferrer"
                   className="mt-1 block text-sm text-zinc-100 hover:text-zinc-50 dark:hover:text-white"
                 >
                   {article.headline}
-                </a>
+                </OutboundLink>
               </div>
             </div>
           </li>

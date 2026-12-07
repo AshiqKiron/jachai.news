@@ -22,6 +22,7 @@ type FollowProps = {
 type Props = FollowProps & {
   story: Story;
   shareTitle: string;
+  shareText: string;
 };
 
 function MetaBullet() {
@@ -37,6 +38,7 @@ export function StoryDetailMetaBar({
   story,
   slug,
   shareTitle,
+  shareText,
   titleBn,
   isPro,
   proKnown,
@@ -94,7 +96,7 @@ export function StoryDetailMetaBar({
           onToggleFollow={onToggleFollow}
           compact
         />
-        <StoryShareBar slug={slug} shareTitle={shareTitle} variant="detail" />
+        <StoryShareBar slug={slug} shareTitle={shareTitle} shareText={shareText} variant="detail" />
       </div>
     </div>
   );

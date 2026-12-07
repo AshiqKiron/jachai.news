@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { ArticleImage } from "@/components/ArticleImage";
+import { OutboundLink } from "@/components/OutboundLink";
 import { resolveArticleImageUrl } from "@/lib/article-image-url";
 import { ApiDegradedBanner } from "@/components/ApiDegradedBanner";
 import { RumorBadge } from "@/components/RumorBadge";
@@ -24,32 +25,30 @@ export default async function RumorsPage() {
         {!fromApi ? <div className="mt-4"><ApiDegradedBanner compact /></div> : null}
       </header>
 
-      <ul className="space-y-4">
+      <ul className="card-grid">
         {items.length === 0 ? (
-          <li className="rounded-xl border border-dashed border-zinc-800 p-8 text-sm text-zinc-500">
+          <li className="card-grid-span rounded-xl border border-dashed border-zinc-800 p-8 text-sm text-zinc-500">
             No flagged rumors in the index.
           </li>
         ) : (
           items.map((article) => (
             <li key={article.id} className="overflow-hidden rounded-xl border border-zinc-800 bg-ink-900/40">
-              <a href={article.url} target="_blank" rel="noreferrer" className="block">
+              <OutboundLink href={article.url} className="block">
                 <ArticleImage
                   src={resolveArticleImageUrl(article.image_url)}
                   alt=""
                   className="aspect-[2/1] w-full object-cover"
                 />
-              </a>
+              </OutboundLink>
               <div className="p-4">
                 <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                   <RumorBadge />
-                  <a
+                  <OutboundLink
                     href={article.url}
-                    target="_blank"
-                    rel="noreferrer"
                     className="break-words text-base font-medium text-zinc-100 sm:text-lg"
                   >
                     {article.title}
-                  </a>
+                  </OutboundLink>
                 </div>
                 {article.excerpt ? <p className="mt-2 text-sm text-zinc-500">{article.excerpt}</p> : null}
               </div>

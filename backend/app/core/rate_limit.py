@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+import uuid
 from dataclasses import dataclass
 from typing import Literal
 
@@ -124,6 +125,15 @@ async def _redis_incr(key: str, window_seconds: int, limit: int) -> RateLimitRes
     )
 
 
+def _uuid_or_none(value: object) -> str | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        return str(uuid.UUID(value))
+    except ValueError:
+        return None
+
+
 def decode_supabase_user_id(authorization: str | None) -> str | None:
     if not authorization or not settings.supabase_jwt_secret:
         return None
@@ -139,33 +149,36 @@ def decode_supabase_user_id(authorization: str | None) -> str | None:
     except ImportError:
         return None
 
+    decode_kwargs: dict[str, object] = {
+        "algorithms": ["HS256"],
+        "audience": "authenticated",
+        "options": {"verify_aud": True},
+    }
+    if settings.supabase_url:
+        decode_kwargs["issuer"] = settings.supabase_url.rstrip("/") + "/auth/v1"
     try:
-        payload = jwt.decode(
-            token,
-            settings.supabase_jwt_secret,
-            algorithms=["HS256"],
-            audience="authenticated",
-            options={"verify_aud": True},
-        )
+        payload = jwt.decode(token, settings.supabase_jwt_secret, **decode_kwargs)
     except jwt.PyJWTError:
         return None
 
-    sub = payload.get("sub")
-    return str(sub) if sub else None
+    return _uuid_or_none(payload.get("sub"))
 
 
 async def user_has_pro_entitlement(user_id: str) -> bool:
+    canonical_user_id = _uuid_or_none(user_id)
+    if canonical_user_id is None:
+        return False
     if not settings.supabase_url or not settings.supabase_service_role_key:
         return False
 
-    cached = _pro_cache.get(user_id)
+    cached = _pro_cache.get(canonical_user_id)
     now = time.time()
     if cached and cached[1] > now:
         return cached[0]
 
     url = f"{settings.supabase_url.rstrip('/')}/rest/v1/subscriptions"
     params = {
-        "user_id": f"eq.{user_id}",
+        "user_id": f"eq.{canonical_user_id}",
         "status": "in.(active,trialing)",
         "select": "current_period_end,status",
         "limit": "1",
@@ -178,15 +191,15 @@ async def user_has_pro_entitlement(user_id: str) -> bool:
         async with httpx.AsyncClient(timeout=8.0) as client:
             response = await client.get(url, params=params, headers=headers)
             if response.status_code != 200:
-                _pro_cache[user_id] = (False, now + _PRO_CACHE_TTL_SECONDS)
+                _pro_cache[canonical_user_id] = (False, now + _PRO_CACHE_TTL_SECONDS)
                 return False
             rows = response.json()
     except httpx.HTTPError:
-        _pro_cache[user_id] = (False, now + 30.0)
+        _pro_cache[canonical_user_id] = (False, now + 30.0)
         return False
 
     if not rows:
-        _pro_cache[user_id] = (False, now + _PRO_CACHE_TTL_SECONDS)
+        _pro_cache[canonical_user_id] = (False, now + _PRO_CACHE_TTL_SECONDS)
         return False
 
     row = rows[0]
@@ -200,7 +213,7 @@ async def user_has_pro_entitlement(user_id: str) -> bool:
             is_pro = end > datetime.now(timezone.utc)
         except ValueError:
             is_pro = False
-    _pro_cache[user_id] = (is_pro, now + _PRO_CACHE_TTL_SECONDS)
+    _pro_cache[canonical_user_id] = (is_pro, now + _PRO_CACHE_TTL_SECONDS)
     return is_pro
 
 

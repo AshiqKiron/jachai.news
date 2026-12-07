@@ -1,6 +1,6 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from app.core.database_url import normalize_async_database_url
+from app.core.database_url import AsyncDatabaseUrl, parse_async_database_url
 
 
 class Settings(BaseSettings):
@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     database_pooler_url: str | None = None
     # local = SQLAlchemy pool; pgbouncer = NullPool (pooler owns connections)
     database_pool_mode: str = "local"
-    # Local dev only — when TLS interception breaks certifi (omit in production)
+    # Local TLS debug only. Refused when the database host is not local.
     database_ssl_insecure: bool = False
     database_pool_size: int = 5
     database_max_overflow: int = 10
@@ -84,9 +84,13 @@ class Settings(BaseSettings):
 
 
     @property
+    def database_target(self) -> AsyncDatabaseUrl:
+        raw = (self.database_pooler_url or "").strip() or self.database_url
+        return parse_async_database_url(raw)
+
+    @property
     def resolved_database_url(self) -> str:
-        raw = self.database_pooler_url or self.database_url
-        return normalize_async_database_url(raw)
+        return self.database_target.url
 
     @property
     def ingest_uses_queue(self) -> bool:

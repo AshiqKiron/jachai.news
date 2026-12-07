@@ -16,7 +16,7 @@ export default async function BiasPage() {
         {!fromApi ? <div className="mt-4"><ApiDegradedBanner compact /></div> : null}
       </header>
 
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="card-grid">
         {sources.map((source) => (
           <div key={source.id} className="rounded-xl border border-zinc-800 bg-ink-900/40 p-5">
             <BiasMeter label={source.name} labelBn={source.nameBn} score={source.biasScore} />

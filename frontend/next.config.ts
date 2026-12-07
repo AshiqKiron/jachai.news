@@ -25,7 +25,16 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   outputFileTracingRoot: path.join(__dirname, ".."),
   // Avoid Turbopack/webpack splitting @supabase/* into stale SSR chunks in dev.
-  serverExternalPackages: ["@supabase/supabase-js", "@supabase/ssr", "@supabase/auth-js"],
+  serverExternalPackages: [
+    "@supabase/supabase-js",
+    "@supabase/ssr",
+    "@supabase/auth-js",
+    "@napi-rs/canvas",
+  ],
+  outputFileTracingIncludes: {
+    "/api/story/[slug]/share-card": ["./assets/fonts/**/*.ttf"],
+    "/story/[slug]/opengraph-image": ["./assets/fonts/**/*.ttf"],
+  },
   async rewrites() {
     return [
       { source: "/api/v1/:path*", destination: `${backendOrigin}/api/v1/:path*` },

@@ -1,4 +1,5 @@
 import { groupArticlesByPerspective } from "@/components/HeadlinesByPerspective";
+import { OutboundLink } from "@/components/OutboundLink";
 import { PerspectiveSectionHeader } from "@/components/PerspectiveSectionHeader";
 import { SourceOwnershipLine } from "@/components/SourceOwnershipLine";
 import type { ArticleWithSource } from "@/lib/coverage";
@@ -46,14 +47,12 @@ export function CoverageSourcesByCategory({ articles }: Props) {
                     <div className="px-3 py-2.5 transition hover:bg-zinc-800/40 sm:px-4">
                       <span className="text-sm font-medium text-zinc-100">{article.sourceName}</span>
                       <SourceOwnershipLine ownership={article.mediaOwnership} className="mt-0.5" />
-                      <a
+                      <OutboundLink
                         href={article.url}
-                        target="_blank"
-                        rel="noreferrer"
                         className="mt-1 block text-sm leading-snug text-zinc-300 line-clamp-2 hover:text-zinc-100"
                       >
                         {article.headline}
-                      </a>
+                      </OutboundLink>
                     </div>
                   </li>
                 ))}

@@ -1,20 +1,13 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.models.article import Article
 from app.models.source import Source
 from app.schemas.article import ArticleListResponse, ArticleRead
+from app.services.public_reads import limit_public_read, list_public_articles
 
 router = APIRouter()
-
-
-def _article_filters(source_id: int | None) -> list:
-    filters = [Source.disabled.is_(False)]
-    if source_id is not None:
-        filters.append(Article.source_id == source_id)
-    return filters
 
 
 @router.get("", response_model=ArticleListResponse)
@@ -29,20 +22,6 @@ async def list_articles(
         if exists is None:
             raise HTTPException(status_code=404, detail="Source not found.")
 
-    filters = _article_filters(source_id)
-    total = await db.scalar(
-        select(func.count())
-        .select_from(Article)
-        .join(Source, Article.source_id == Source.id)
-        .where(*filters)
-    )
-    result = await db.execute(
-        select(Article)
-        .join(Source, Article.source_id == Source.id)
-        .where(*filters)
-        .order_by(Article.published_at.desc().nullslast())
-        .offset(offset)
-        .limit(limit)
-    )
-    items = [ArticleRead.model_validate(row) for row in result.scalars().all()]
-    return ArticleListResponse(items=items, total=total or 0)
+    await limit_public_read(db)
+    rows, total = await list_public_articles(db, limit=limit, offset=offset, source_id=source_id)
+    return ArticleListResponse(items=[ArticleRead.model_validate(row) for row in rows], total=total)

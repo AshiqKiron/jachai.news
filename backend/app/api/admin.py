@@ -1,9 +1,11 @@
 from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.api_keys import api_key_matches, configured_api_key
 from app.core.config import settings
 from app.core.database import get_db
 from app.schemas.admin import (
+    AdminIngestRunResponse,
     AdminIngestScheduleResponse,
     AdminIngestScheduleUpdate,
     AdminOverviewResponse,
@@ -13,6 +15,7 @@ from app.schemas.admin import (
 )
 from app.schemas.ingest import IngestResponse
 from app.services.admin_stats import get_admin_overview
+from app.services.ingest_runs import ingest_run_to_read, list_recent_ingest_runs
 from app.services.admin_sources import create_admin_source, list_admin_sources, remove_admin_source, update_admin_source
 from app.services.feed_file_import import import_feed_file_for_source
 from app.services.ingest_response import ingest_response_from_result
@@ -30,7 +33,13 @@ router = APIRouter()
 
 
 def _require_admin_key(x_admin_key: str | None) -> None:
-    if settings.admin_api_key and x_admin_key != settings.admin_api_key:
+    secret = configured_api_key(settings.admin_api_key)
+    remote = not settings.database_target.is_local
+    if not secret:
+        if remote:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid admin key")
+        return
+    if not api_key_matches(x_admin_key, secret):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid admin key")
 
 
@@ -50,6 +59,18 @@ async def admin_overview(
 ) -> AdminOverviewResponse:
     _require_admin_key(x_admin_key)
     return await get_admin_overview(db)
+
+
+@router.get("/ingest-runs", response_model=list[AdminIngestRunResponse])
+async def admin_list_ingest_runs(
+    db: AsyncSession = Depends(get_db),
+    x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"),
+) -> list[AdminIngestRunResponse]:
+    _require_admin_key(x_admin_key)
+    return [
+        AdminIngestRunResponse.model_validate(ingest_run_to_read(row))
+        for row in await list_recent_ingest_runs(db)
+    ]
 
 
 @router.get("/ingest-schedule", response_model=AdminIngestScheduleResponse)

@@ -45,7 +45,7 @@ function ReportingToneComparison({ story, articles = [] }: Props) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="compare-grid">
       {tones.map((tone) => {
         const meta = REPORTING_TONE_META[tone];
         const items = grouped[tone] ?? [];
@@ -109,7 +109,7 @@ function GovernmentPerspectiveComparison({ story, articles = [] }: Props) {
 
   if (orderedPerspectives.length === 0) {
     return (
-      <div className="space-y-3">
+      <div className="compare-grid">
         {summaryEntries.map(([perspective, text]) => {
           const meta = PERSPECTIVE_META[perspective];
           return (
@@ -128,7 +128,7 @@ function GovernmentPerspectiveComparison({ story, articles = [] }: Props) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="compare-grid">
       {orderedPerspectives.map((perspective) => {
         const meta = PERSPECTIVE_META[perspective];
         const text = summaryByPerspective[perspective];

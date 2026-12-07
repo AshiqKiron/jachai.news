@@ -12,8 +12,7 @@ export function LoadMoreButton({ pending, onClick }: Props) {
         disabled={pending}
         className="rounded-lg border border-zinc-700 bg-ink-900/40 px-4 py-2 text-sm text-zinc-200 hover:border-zinc-500 disabled:cursor-wait disabled:opacity-60"
       >
-        <span className="pointer-events-none font-bengali">{pending ? "লোড হচ্ছে…" : "আরও দেখুন"}</span>
-        <span className="pointer-events-none text-zinc-400"> · {pending ? "Loading…" : "Load more"}</span>
+        <span className="pointer-events-none">{pending ? "Loading…" : "Load more"}</span>
       </button>
     </div>
   );

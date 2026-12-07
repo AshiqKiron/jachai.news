@@ -218,7 +218,7 @@ export function HomeStoryGridClient() {
 
   return (
     <>
-    <section className="lg:grid lg:grid-cols-[minmax(0,1fr)_11.5rem] lg:items-start lg:gap-8 xl:grid-cols-[minmax(0,1fr)_13rem] xl:gap-10">
+    <section className="lg:grid lg:grid-cols-[minmax(0,1fr)_11.5rem] lg:items-start lg:gap-8 xl:grid-cols-[minmax(0,1fr)_13rem] xl:gap-10 min-[1920px]:grid-cols-[minmax(0,1fr)_15rem] min-[1920px]:gap-12 min-[2560px]:grid-cols-[minmax(0,1fr)_17rem]">
       <div className="min-w-0 space-y-10">
         <div className="lg:hidden">
           <HomeTopicFilter {...topicFilterProps} layout="horizontal" />
@@ -266,7 +266,7 @@ export function HomeStoryGridClient() {
             </p>
           </div>
           ) : null}
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="card-grid">
             {filteredStories.map((story) => (
               <div key={story.slug} className="min-w-0">
                 {proKnown && isPro && story.slug === TAKEN_DOWN_PREVIEW_SLUG ? (
@@ -310,7 +310,7 @@ export function HomeStoryGridClient() {
       </div>
 
       <aside className="hidden lg:block">
-        <div className="sticky top-[4.5rem]">
+        <div className="sticky top-24">
           <HomeTopicFilter {...topicFilterProps} layout="sidebar" />
         </div>
       </aside>

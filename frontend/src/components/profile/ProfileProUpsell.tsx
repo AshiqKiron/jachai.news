@@ -16,7 +16,7 @@ export function ProfileProUpsell({ titleEn, titleBn, bodyEn, bodyBn }: Props) {
       {bodyBn ? <p className="mt-1 font-bengali text-xs text-zinc-600">{bodyBn}</p> : null}
       <Link
         href="/pro"
-        className="mt-4 inline-flex rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white dark:text-black"
+        className="pro-cta mt-4 inline-flex rounded-lg px-4 py-2 text-sm font-medium"
       >
         Go Pro
       </Link>

@@ -78,6 +78,29 @@ export function collectAdminIssues(input: {
       });
     }
 
+    const lastAutomatic = (overview.recent_ingest_runs ?? []).find((run) => run.trigger === "automatic");
+    if (lastAutomatic?.status === "failed") {
+      issues.push({
+        id: "ingest-last-failed",
+        severity: "warning",
+        title: "Last automatic RSS ingest failed",
+        detail:
+          lastAutomatic.error ??
+          "The scheduled pull stopped before it finished. Open General → RSS ingest for the run history.",
+        relatedTab: "general",
+      });
+    } else if (lastAutomatic?.status === "partial") {
+      issues.push({
+        id: "ingest-last-partial",
+        severity: "info",
+        title: "Last automatic RSS ingest had feed errors",
+        detail:
+          lastAutomatic.error ??
+          `${lastAutomatic.sources_failed} feeds failed. Articles from the feeds that responded were still saved.`,
+        relatedTab: "general",
+      });
+    }
+
     if (overview.latest_article_at && hoursSince(overview.latest_article_at) > STALE_ARTICLE_HOURS) {
       issues.push({
         id: "ingest-stale",

@@ -1,3 +1,4 @@
+import { OutboundLink } from "@/components/OutboundLink";
 import type { MediaOwnership } from "@/lib/source-media-ownership";
 
 type Props = {
@@ -15,25 +16,15 @@ export function SourceOwnershipLine({ ownership, className = "" }: Props) {
     <p className={`text-[11px] leading-snug text-zinc-500 ${className}`.trim()}>
       <span className="font-bengali text-zinc-600">মালিকানা</span>
       <span className="text-zinc-600"> · Owned by </span>
-      <a
-        href={ownership.owner.url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={linkClass}
-      >
+      <OutboundLink href={ownership.owner.url} className={linkClass}>
         {ownership.owner.name}
-      </a>
+      </OutboundLink>
       {ownership.parent ? (
         <>
           <span className="text-zinc-600"> · Parent </span>
-          <a
-            href={ownership.parent.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={linkClass}
-          >
+          <OutboundLink href={ownership.parent.url} className={linkClass}>
             {ownership.parent.name}
-          </a>
+          </OutboundLink>
         </>
       ) : null}
     </p>

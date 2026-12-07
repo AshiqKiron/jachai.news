@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 
+import { OutboundLink } from "@/components/OutboundLink";
 import { PerspectiveSectionHeader } from "@/components/PerspectiveSectionHeader";
 import { SourceOwnershipLine } from "@/components/SourceOwnershipLine";
 import type { ArticleWithSource } from "@/lib/coverage";
@@ -52,10 +53,8 @@ function HeadlineList({ items, storySlug }: { items: ArticleWithSource[]; storyS
             </span>
           </div>
           <SourceOwnershipLine ownership={article.mediaOwnership} className="mt-0.5" />
-          <a
+          <OutboundLink
             href={article.url}
-            target="_blank"
-            rel="noreferrer"
             className="mt-1 block text-sm leading-snug text-zinc-100 hover:text-zinc-50"
             onClick={() => {
               if (!storySlug) return;
@@ -70,7 +69,7 @@ function HeadlineList({ items, storySlug }: { items: ArticleWithSource[]; storyS
             }}
           >
             {article.headline}
-          </a>
+          </OutboundLink>
           {article.framingNote ? (
             <p className="mt-1.5 text-xs leading-relaxed text-zinc-500">{article.framingNote}</p>
           ) : null}

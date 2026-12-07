@@ -36,7 +36,7 @@ export default async function BlindspotPage() {
           </Link>
         </p>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="card-grid">
           {stories.map((story) => (
             <StoryFeedCard key={story.slug} story={story} />
           ))}

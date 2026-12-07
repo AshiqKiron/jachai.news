@@ -46,6 +46,22 @@ class AdminIngestScheduleResponse(BaseModel):
     last_scheduled_at: datetime | None = None
 
 
+class AdminIngestRunResponse(BaseModel):
+    id: int
+    started_at: datetime
+    finished_at: datetime
+    status: Literal["success", "partial", "failed"]
+    trigger: Literal["automatic", "manual", "cli"]
+    sources_processed: int
+    sources_failed: int
+    articles_fetched: int
+    articles_created: int
+    articles_skipped_duplicate: int = 0
+    clusters_created: int = 0
+    feeds_not_modified: int = 0
+    error: str | None = None
+
+
 class AdminIngestScheduleUpdate(BaseModel):
     interval_minutes: int = Field(ge=1)
 
@@ -64,3 +80,4 @@ class AdminOverviewResponse(BaseModel):
     groq_configured: bool
     gemini_configured: bool
     ingest_schedule: AdminIngestScheduleResponse
+    recent_ingest_runs: list[AdminIngestRunResponse] = Field(default_factory=list)

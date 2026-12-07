@@ -8,6 +8,7 @@ export type IngestProgressSnapshot = {
 
 export const INGEST_POLL_MS = 2000;
 export const INGEST_POLL_MAX_MS = 15 * 60 * 1000;
+export const INLINE_INGEST_JOB_ID = "inline";
 
 function progressFromStatus(status: IngestJobStatus): number | null {
   const current = status.progress_current;
@@ -34,7 +35,13 @@ function labelFromStatus(status: IngestJobStatus): string {
   return "Waiting for worker…";
 }
 
-function snapshotFromStatus(status: IngestJobStatus): IngestProgressSnapshot {
+const ACTIVE_INGEST_STATES = new Set(["PENDING", "RECEIVED", "STARTED", "PROGRESS", "RETRY"]);
+
+export function isIngestJobActive(status: string): boolean {
+  return ACTIVE_INGEST_STATES.has(status);
+}
+
+export function snapshotFromIngestStatus(status: IngestJobStatus): IngestProgressSnapshot {
   return {
     progressPercent: progressFromStatus(status),
     statusLabel: labelFromStatus(status),
@@ -46,15 +53,25 @@ async function wait(ms: number): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+export class IngestPollCancelled extends Error {
+  constructor() {
+    super("Ingest poll cancelled.");
+    this.name = "IngestPollCancelled";
+  }
+}
+
 export async function pollAdminIngestJob(
   jobId: string,
   onUpdate: (snapshot: IngestProgressSnapshot) => void,
   fetchStatus: (id: string) => Promise<IngestJobStatus>,
+  isCancelled?: () => boolean,
 ): Promise<IngestResponse> {
   const started = Date.now();
   while (Date.now() - started < INGEST_POLL_MAX_MS) {
+    if (isCancelled?.()) throw new IngestPollCancelled();
     const status = await fetchStatus(jobId);
-    onUpdate(snapshotFromStatus(status));
+    if (isCancelled?.()) throw new IngestPollCancelled();
+    onUpdate(snapshotFromIngestStatus(status));
     if (status.status === "SUCCESS" && status.result) {
       onUpdate({
         progressPercent: 100,
@@ -67,6 +84,7 @@ export async function pollAdminIngestJob(
       throw new Error(status.error ?? "Ingest job failed.");
     }
     await wait(INGEST_POLL_MS);
+    if (isCancelled?.()) throw new IngestPollCancelled();
   }
   throw new Error("Ingest timed out waiting for the worker.");
 }

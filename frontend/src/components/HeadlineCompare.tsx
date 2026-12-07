@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 
 import { ArticleImage } from "@/components/ArticleImage";
+import { OutboundLink } from "@/components/OutboundLink";
 import { SourceOwnershipLine } from "@/components/SourceOwnershipLine";
 import { resolveArticleImageUrl } from "@/lib/article-image-url";
 import type { ArticleWithSource } from "@/lib/coverage";
@@ -79,14 +80,12 @@ export function HeadlineCompare({ articles }: Props) {
             Next →
           </button>
         </div>
-        <a
+        <OutboundLink
           href={current.url}
-          target="_blank"
-          rel="noreferrer"
           className="rounded-lg bg-accent px-4 py-2 text-center text-sm font-medium text-white hover:bg-accent-dark sm:ml-auto dark:text-black dark:hover:text-black"
         >
           Read at source
-        </a>
+        </OutboundLink>
       </div>
     </div>
   );

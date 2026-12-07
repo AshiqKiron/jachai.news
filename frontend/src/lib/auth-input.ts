@@ -1,5 +1,7 @@
 /** Client-side validation for Supabase auth and admin account forms. */
 
+export { safeAuthRedirectPath } from "@/lib/safe-url";
+
 export const MIN_PASSWORD_LENGTH = 6;
 export const MAX_PASSWORD_LENGTH = 128;
 export const MAX_EMAIL_LENGTH = 254;
@@ -89,11 +91,3 @@ export function validateAdminSignInCredentials(username: string, password: strin
   return validatePassword(password, "Password");
 }
 
-/** Prevent open redirects from ?next= on sign-in / admin login. */
-export function safeAuthRedirectPath(next: string | null | undefined, fallback = "/"): string {
-  if (!next) return fallback;
-  const trimmed = next.trim();
-  if (!trimmed.startsWith("/") || trimmed.startsWith("//")) return fallback;
-  if (trimmed.includes("\\") || trimmed.includes("\0")) return fallback;
-  return trimmed;
-}

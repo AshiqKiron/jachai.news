@@ -1,5 +1,6 @@
 "use client";
 
+import { OutboundLink } from "@/components/OutboundLink";
 import type { ArticleWithSource } from "@/lib/coverage";
 import {
   analyzeSharedOwnership,
@@ -51,9 +52,9 @@ export function SharedOwnershipReveal({ articles, isPro, proKnown }: Props) {
           {analysis.groups.map((group) => (
             <li key={group.key} className="text-sm leading-snug text-sky-950 dark:text-sky-50">
               {group.url ? (
-                <a href={group.url} target="_blank" rel="noopener noreferrer" className={linkClass}>
+                <OutboundLink href={group.url} className={linkClass}>
                   {group.label}
-                </a>
+                </OutboundLink>
               ) : (
                 <span className="font-medium">{group.label}</span>
               )}

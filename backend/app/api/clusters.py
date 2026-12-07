@@ -1,20 +1,13 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
 from app.core.database import get_db
-from app.models.article import Article
 from app.models.cluster import Cluster
 from app.schemas.cluster import ClusterArticleRead, ClusterDetail, ClusterListResponse
 from app.services.article_titles import snapshot_headline
+from app.services.public_reads import get_public_cluster, limit_public_read, list_public_clusters
 
 router = APIRouter()
-
-_CLUSTER_LOAD = (
-    selectinload(Cluster.articles).selectinload(Article.source),
-    selectinload(Cluster.articles).selectinload(Article.titles),
-)
 
 
 def cluster_to_detail(cluster: Cluster) -> ClusterDetail:
@@ -85,26 +78,15 @@ async def list_clusters(
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
 ) -> ClusterListResponse:
-    total = await db.scalar(select(func.count()).select_from(Cluster))
-    result = await db.execute(
-        select(Cluster)
-        .options(*_CLUSTER_LOAD)
-        .order_by(Cluster.created_at.desc())
-        .offset(offset)
-        .limit(limit)
-    )
-    items = [cluster_to_detail(row) for row in result.scalars().all()]
-    return ClusterListResponse(items=items, total=total or 0)
+    await limit_public_read(db)
+    clusters, total = await list_public_clusters(db, limit=limit, offset=offset)
+    return ClusterListResponse(items=[cluster_to_detail(row) for row in clusters], total=total)
 
 
 @router.get("/{slug}", response_model=ClusterDetail)
 async def get_cluster(slug: str, db: AsyncSession = Depends(get_db)) -> ClusterDetail:
-    result = await db.execute(
-        select(Cluster)
-        .options(*_CLUSTER_LOAD)
-        .where(Cluster.slug == slug)
-    )
-    cluster = result.scalar_one_or_none()
+    await limit_public_read(db)
+    cluster = await get_public_cluster(db, slug)
     if cluster is None:
         raise HTTPException(status_code=404, detail="Cluster not found")
     return cluster_to_detail(cluster)
