@@ -16,7 +16,7 @@ Under **Automatic schedule**, choose **every N minute(s)**, **hour(s)**, or **da
 
 ## Bundled Bangladesh news feeds
 
-The extension ships with a verified catalog of major Bangladesh outlets (Prothom Alo BN/EN sections, The Daily Star, TBS, Jagonews24, Jugantor, Bangla Tribune, Dhaka Tribune, BBC Bangla, Risingbd, Channel i, Ajker Patrika, Energy Bangla, and Google News site searches for Kaler Kantho, Ittefaq, Samakal, Somoy News, Dhaka Post, and more). These are defined in `lib/bd-sources.js`.
+The extension ships with a verified catalog of major Bangladesh outlets (Prothom Alo BN/EN sections, The Daily Star, TBS, Jagonews24, Jugantor, Bangla Tribune, Dhaka Tribune, BBC Bangla, Risingbd, Channel i, Ajker Patrika, Energy Bangla, and Google News site searches for Kaler Kantho, Ittefaq, Somoy News, Dhaka Post, and more). Samakal uses its own feed so Bangla headlines stay intact. These are defined in `lib/bd-sources.js`.
 
 They appear in the **Section feeds** checklist and are **enabled by default** (opt-out) — a fresh install downloads articles from all of them each run. Uncheck any you don't want and **Save**. Upload the resulting JSON/CSV files via the admin **Sources** → **file** ingest flow.
 

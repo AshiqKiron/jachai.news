@@ -8,9 +8,6 @@ type Props = {
   articles: StoryArticle[];
   isPro?: boolean;
   proKnown?: boolean;
-  onLockedClick?: () => void;
-  /** Home and story samples show the frozen share card without a Pro session. */
-  showFrozenPreview?: boolean;
 };
 
 function ClockIcon() {
@@ -51,13 +48,9 @@ function SocialUnfurl({ edit }: { edit: HeadlineEditView }) {
 function EditCard({
   edit,
   showPreview,
-  proKnown,
-  onLockedClick,
 }: {
   edit: HeadlineEditView;
   showPreview: boolean;
-  proKnown: boolean;
-  onLockedClick?: () => void;
 }) {
   const correctionBn = edit.correctionNoted ? "সংশোধনী আছে" : "সংশোধনী নেই";
   const correctionEn = edit.correctionNoted ? "Correction added" : "No correction";
@@ -102,18 +95,6 @@ function EditCard({
           </p>
         </div>
       </div>
-      {showPreview ? null : (
-        <button
-          type="button"
-          onClick={onLockedClick}
-          disabled={!proKnown}
-          aria-haspopup="dialog"
-          className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-rose-400/70 bg-white/80 px-3 py-1 text-xs font-medium text-rose-950 transition hover:border-rose-500 hover:bg-white disabled:cursor-wait disabled:opacity-70 dark:border-rose-300/40 dark:bg-rose-950/40 dark:text-rose-50"
-        >
-          <span className="font-bengali">প্রথম শেয়ার কার্ড</span>
-          <span className="text-rose-800/75 dark:text-rose-100/70">· Pro</span>
-        </button>
-      )}
     </section>
   );
 }
@@ -122,23 +103,15 @@ export function FirstHeadlineCards({
   articles,
   isPro = false,
   proKnown = false,
-  onLockedClick,
-  showFrozenPreview = false,
 }: Props) {
   const edits = headlineEdits(articles);
   if (edits.length === 0) return null;
-  const showPreview = showFrozenPreview || (proKnown && isPro);
+  const showPreview = proKnown && isPro;
 
   return (
     <div className="space-y-3">
       {edits.map((edit) => (
-        <EditCard
-          key={edit.key}
-          edit={edit}
-          showPreview={showPreview}
-          proKnown={proKnown}
-          onLockedClick={onLockedClick}
-        />
+        <EditCard key={edit.key} edit={edit} showPreview={showPreview} />
       ))}
     </div>
   );

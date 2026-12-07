@@ -166,7 +166,9 @@ export type Database = {
           created_at?: string;
         };
         Update: {
+          user_id?: string;
           cluster_slug?: string;
+          created_at?: string;
         };
         Relationships: [];
       };

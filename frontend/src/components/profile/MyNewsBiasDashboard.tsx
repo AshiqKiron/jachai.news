@@ -6,7 +6,6 @@ import { readTrackArticleClicksEnabled } from "@/lib/track-article-clicks-pref";
 
 import { BlindspotReadingInsight } from "@/components/profile/BlindspotReadingInsight";
 import { NewsOwnershipBreakdown } from "@/components/profile/NewsOwnershipBreakdown";
-import { ProfileProUpsell } from "@/components/profile/ProfileProUpsell";
 import { ProfileSavedNewsSection } from "@/components/profile/ProfileSavedNewsSection";
 import { StoriesReadChart } from "@/components/profile/StoriesReadChart";
 import { TopicInsightsSection } from "@/components/profile/TopicInsightsSection";
@@ -110,9 +109,7 @@ function BreakdownList({ stats, trackArticles }: { stats: MyNewsBiasStats; track
 
   if (lines.length === 0) {
     return (
-      <p className="text-sm text-zinc-500">
-        Open story pages (and enable article click tracking as Pro) to populate this list.
-      </p>
+      <p className="text-sm text-zinc-500">Open story pages to populate this list.</p>
     );
   }
 
@@ -141,10 +138,13 @@ export function MyNewsBiasDashboard({ displayName, isPro, proKnown }: Props) {
 
   const liveStats = useMemo(() => {
     void historyVersion;
-    return computeMyNewsBiasStats(readReadingHistory(), { includeArticleClicks: trackArticles });
-  }, [historyVersion, trackArticles]);
+    return computeMyNewsBiasStats(readReadingHistory(), {
+      includeArticleClicks: isPro && trackArticles,
+    });
+  }, [historyVersion, isPro, trackArticles]);
 
   const stats = tab === "demo" ? DEMO_MY_NEWS_BIAS_STATS : liveStats;
+  const showArticleClicks = isPro && (tab === "demo" || trackArticles);
 
   const refreshStats = useCallback((articleTracking: boolean) => {
     setTrackArticles(articleTracking);
@@ -180,12 +180,21 @@ export function MyNewsBiasDashboard({ displayName, isPro, proKnown }: Props) {
         <h1 className="font-display text-3xl font-semibold text-zinc-50">{displayName}</h1>
         <p className="flex flex-wrap items-center gap-2 text-sm text-zinc-400">
           <span className="tabular-nums">
-            {stats.storyCount} {stats.storyCount === 1 ? "Story" : "Stories"} · {stats.articleCount}{" "}
-            {stats.articleCount === 1 ? "Article" : "Articles"}
+            {stats.storyCount} {stats.storyCount === 1 ? "Story" : "Stories"}
+            {isPro ? (
+              <>
+                {" "}
+                · {stats.articleCount} {stats.articleCount === 1 ? "Article" : "Articles"}
+              </>
+            ) : null}
           </span>
           <span
             className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-zinc-600 text-[11px] text-zinc-500"
-            title="Stories = cluster pages you opened. Articles = outlet links you clicked when Pro click tracking is on."
+            title={
+              isPro
+                ? "Stories = cluster pages you opened. Articles = outlet links you clicked when click tracking is on."
+                : "Stories = cluster pages you opened on this device."
+            }
             aria-label="How counts work"
           >
             i
@@ -193,7 +202,7 @@ export function MyNewsBiasDashboard({ displayName, isPro, proKnown }: Props) {
         </p>
       </header>
 
-      <ProfileSavedNewsSection isPro={isPro} proKnown={proKnown} />
+      {isPro ? <ProfileSavedNewsSection isPro={isPro} proKnown={proKnown} /> : null}
 
       {isPro ? (
         <>
@@ -201,36 +210,14 @@ export function MyNewsBiasDashboard({ displayName, isPro, proKnown }: Props) {
           <NewsOwnershipBreakdown
             demo={tab === "demo"}
             historyVersion={historyVersion}
-            includeArticleClicks={tab === "demo" ? true : trackArticles}
+            includeArticleClicks={showArticleClicks}
           />
           <TopicInsightsSection demo={tab === "demo"} historyVersion={historyVersion} />
-        </>
-      ) : proKnown ? (
-        <>
-          <ProfileProUpsell
-            titleEn="Stories Read"
-            titleBn="পড়া খবর"
-            bodyEn="See how your reading pace changes over time with khatinews Pro."
-            bodyBn="সময়ের সাথে কত খবর পড়েছেন — Pro-তে দেখুন"
-          />
-          <ProfileProUpsell
-            titleEn="Who owns the news you read?"
-            titleBn="আপনি যে খবর পড়েন তার মালিকানা"
-            bodyEn="See which media groups and parent companies dominate your outlet clicks with Pro."
-            bodyBn="কোন মিডিয়া গ্রুপের খবর বেশি পড়ছেন — Pro-তে দেখুন"
-          />
-          <ProfileProUpsell
-            titleEn="Dive deeper"
-            titleBn="আরও দেখুন"
-            bodyEn="Insights into the topics you care about — topic breakdown and shortcuts on Pro."
-            bodyBn="আপনার পছন্দের বিষয়ের অন্তর্দৃষ্টি — Pro-তে"
-          />
+          <ProfileFollowSection demo={tab === "demo"} isPro={isPro} proKnown={proKnown} />
         </>
       ) : null}
 
-      <ProfileFollowSection demo={tab === "demo"} isPro={isPro} proKnown={proKnown} />
-
-      {tab === "mine" ? (
+      {isPro && tab === "mine" ? (
         <section className="space-y-3" aria-labelledby="amar-propattito-heading">
           <div>
             <h2 id="amar-propattito-heading" className="font-bengali text-lg font-semibold text-zinc-100">
@@ -249,7 +236,7 @@ export function MyNewsBiasDashboard({ displayName, isPro, proKnown }: Props) {
       <section className="space-y-4" aria-label="Reading bias breakdown">
         <BiasBar stats={stats} />
         <BlindspotReadingInsight demo={tab === "demo"} historyVersion={historyVersion} />
-        <BreakdownList stats={stats} trackArticles={tab === "demo" ? false : trackArticles} />
+        <BreakdownList stats={stats} trackArticles={showArticleClicks && tab !== "demo"} />
       </section>
     </div>
   );

@@ -21,7 +21,7 @@ alwaysApply: false
 ## Conventions
 
 - Vanilla JS (no bundler); bump **`manifest.json` version** when shipping UX fixes so testers know to **Reload** on `chrome://extensions`
-- **`lib/bd-sources.js`**: verified outlet feeds (`BD_NEWS_FEEDS`). Keep **`id`** values stable — they key `enabledSectionIds` and per-feed files. **`isFeedEnabled`** in `feeds.js` treats a bundled id as **on** when the map has no entry (opt-out); every other catalog feed stays opt-in. Options checklist uses the same helper.
+- **`lib/bd-sources.js`**: verified outlet feeds (`BD_NEWS_FEEDS`). Keep **`id`** values stable — they key `enabledSectionIds` and per-feed files (Samakal stays **`gnews-samakal`** but the URL is **`https://samakal.com/rss`**, matching the server seed). **`isFeedEnabled`** in `feeds.js` treats a bundled id as **on** when the map has no entry (opt-out); every other catalog feed stays opt-in. Options checklist uses the same helper.
 - JSON article shape should stay compatible with **`feed_file_import.py`** — at minimum `title` + `link`/`url`; optional `imageUrl`/`image_url`, `pubDate`, excerpt fields
 - Duplicates merged by article URL in the collector; backend dedupes by URL on import (same clustering path as live RSS via **`persist_feed_items`**)
 - User-facing setup: **`chrome-extension/prothomalo-feed-collector/README.md`** (install, schedule, section RSS table, file naming)

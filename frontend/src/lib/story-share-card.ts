@@ -1,6 +1,7 @@
 import { enrichArticles, type ArticleWithSource } from "@/lib/coverage";
 import type { Story } from "@/lib/demo-data";
-import { pickClusterWalkback, WALKBACK_PREVIEW_SLUG, type WalkbackSentence } from "@/lib/walkback-line";
+import { encodeRouteSlug } from "@/lib/route-slug";
+import { pickClusterWalkback, type WalkbackSentence } from "@/lib/walkback-line";
 import {
   analyzeSharedOwnership,
   sharedOwnershipCountBn,
@@ -18,7 +19,7 @@ export const STORY_SHARE_CARD_SIZE = { width: 1080, height: 1080 } as const;
 
 /** Square card path the share button fetches. Public previews use the free card. */
 export function storyShareCardPath(slug: string): string {
-  return `/api/story/${encodeURIComponent(slug)}/share-card`;
+  return `/api/story/${encodeRouteSlug(slug)}/share-card`;
 }
 
 export type StoryRevealKind = "ownership" | "unnamed";
@@ -210,7 +211,7 @@ export function buildStoryShareCard(story: Story, includeProDetail: boolean): St
       excerpt: article.excerpt,
     })),
   );
-  if (walkback && (includeProDetail || story.slug === WALKBACK_PREVIEW_SLUG)) {
+  if (walkback && includeProDetail) {
     return walkbackCard(walkback);
   }
 

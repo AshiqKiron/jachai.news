@@ -88,8 +88,8 @@ export function SubscriptionPlanCards({ onBuyPro }: Props) {
   const yearlySavings = getYearlyPlanSavings();
 
   return (
-    <div className="mx-auto grid w-full max-w-4xl gap-5 sm:gap-6 lg:max-w-5xl lg:grid-cols-2">
-      <article className="flex flex-col rounded-xl border border-zinc-800 bg-zinc-900/40">
+    <div className="mx-auto grid w-full max-w-4xl gap-5 sm:gap-6 lg:max-w-5xl lg:grid-cols-2 lg:gap-x-6 lg:gap-y-0">
+      <article className="flex flex-col rounded-xl border border-zinc-800 bg-zinc-900/40 lg:row-span-2 lg:grid lg:grid-rows-subgrid">
         <header className="border-b border-zinc-800 px-5 py-4">
           <h2 className="font-display text-xl text-zinc-50">Free</h2>
           <p className="mt-2 text-sm text-zinc-400">{FREE_TIER_TAGLINE}</p>
@@ -99,7 +99,7 @@ export function SubscriptionPlanCards({ onBuyPro }: Props) {
         </div>
       </article>
 
-      <article className="flex flex-col rounded-xl border border-accent/40 bg-zinc-900/50 shadow-lg shadow-accent/5">
+      <article className="flex flex-col rounded-xl border border-accent/40 bg-zinc-900/50 shadow-lg shadow-accent/5 lg:row-span-2 lg:grid lg:grid-rows-subgrid">
         <header className="border-b border-accent/20 bg-accent/5 px-5 py-4">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <h2 className="font-display text-xl text-zinc-50">khatinews Pro</h2>

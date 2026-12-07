@@ -164,7 +164,8 @@ export async function importAdminSourceFile(
   filename: string,
 ): Promise<IngestResponse> {
   const form = new FormData();
-  const blob = file instanceof Blob ? file : new Blob([file]);
+  const blob =
+    file instanceof Blob ? file : new Blob([new Uint8Array(file)]);
   form.append("file", blob, filename);
   const result = await fetchJsonSafe<IngestResponse>(`${API_BASE}/admin/sources/${sourceId}/import`, {
     method: "POST",

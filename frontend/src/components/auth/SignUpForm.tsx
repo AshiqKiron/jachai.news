@@ -1,17 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useState } from "react";
 
 import { formatAuthError } from "@/lib/auth-errors";
-import { normalizeEmail, validateSignUpFields } from "@/lib/auth-input";
+import { normalizeEmail, safeAuthRedirectPath, validateSignUpFields } from "@/lib/auth-input";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 
 import { authFormClassName, authInputClassName, authSubmitClassName } from "./auth-form-styles";
 
 export function SignUpForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const next = safeAuthRedirectPath(searchParams.get("next"), "/");
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -42,13 +44,13 @@ export function SignUpForm() {
         password,
         options: {
           data: { display_name: displayName.trim() || undefined },
-          emailRedirectTo: `${window.location.origin}/auth/callback?next=/`,
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
         },
       });
       if (signUpError) throw signUpError;
 
       if (data.session) {
-        router.push("/");
+        router.push(next);
         router.refresh();
         return;
       }
@@ -114,7 +116,10 @@ export function SignUpForm() {
       </button>
       <p className="text-center text-sm text-zinc-500">
         Already have an account?{" "}
-        <Link href="/sign-in" className="text-accent hover:underline">
+        <Link
+          href={next === "/" ? "/sign-in" : `/sign-in?next=${encodeURIComponent(next)}`}
+          className="text-accent hover:underline"
+        >
           Sign in
         </Link>
       </p>

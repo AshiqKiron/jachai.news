@@ -7,6 +7,8 @@ export type ProAccessSource = "mock" | "subscription" | "none";
 
 export type ProAccessState = {
   isPro: boolean;
+  /** True when a Supabase session resolved a user. Pro checkout requires this. */
+  registered: boolean;
   source: ProAccessSource;
   userId: string | null;
   /** Set when a signed-in user was resolved (for profile / header copy). */
@@ -34,12 +36,12 @@ export { isActiveProSubscription } from "@/lib/subscription-entitlement";
  */
 export const getProAccessState = cache(async (): Promise<ProAccessState> => {
   if (process.env.NEXT_PUBLIC_MOCK_PRO === "true") {
-    return { isPro: true, source: "mock", userId: null, displayName: null };
+    return { isPro: true, registered: false, source: "mock", userId: null, displayName: null };
   }
 
   const supabase = await createServerSupabaseClient();
   if (!supabase) {
-    return { isPro: false, source: "none", userId: null, displayName: null };
+    return { isPro: false, registered: false, source: "none", userId: null, displayName: null };
   }
 
   const {
@@ -48,7 +50,7 @@ export const getProAccessState = cache(async (): Promise<ProAccessState> => {
   } = await supabase.auth.getUser();
 
   if (userError || !user) {
-    return { isPro: false, source: "none", userId: null, displayName: null };
+    return { isPro: false, registered: false, source: "none", userId: null, displayName: null };
   }
 
   const displayName = displayNameFromUser(user);
@@ -60,12 +62,13 @@ export const getProAccessState = cache(async (): Promise<ProAccessState> => {
     .maybeSingle();
 
   if (subError) {
-    return { isPro: false, source: "none", userId: user.id, displayName };
+    return { isPro: false, registered: true, source: "none", userId: user.id, displayName };
   }
 
   const isPro = isActiveProSubscription(subscription);
   return {
     isPro,
+    registered: true,
     source: isPro ? "subscription" : "none",
     userId: user.id,
     displayName,

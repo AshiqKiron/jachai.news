@@ -1,5 +1,6 @@
 import { resolveApiBase } from "@/lib/api-base";
 import { API_FETCH_TIMEOUT_MS, API_LISTING_TIMEOUT_MS, fetchJsonSafe } from "@/lib/api-resilience";
+import { encodeRouteSlug } from "@/lib/route-slug";
 
 function apiBase(): string {
   return resolveApiBase();
@@ -115,7 +116,7 @@ export function fetchBiasOverview() {
 
 export async function tryFetchClusterBySlug(slug: string): Promise<ClusterDetail | null> {
   return tryApiGet<ClusterDetail>(
-    `/clusters/${encodeURIComponent(slug)}`,
+    `/clusters/${encodeRouteSlug(slug)}`,
     API_FETCH_TIMEOUT_MS,
   );
 }

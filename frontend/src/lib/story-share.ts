@@ -1,6 +1,7 @@
 import type { Story } from "@/lib/demo-data";
 import { STORY_IMAGE_PLACEHOLDER } from "@/lib/article-image-url";
 import { hasBengaliScript } from "@/lib/mixed-script-text";
+import { encodeRouteSlug } from "@/lib/route-slug";
 import { walkbackForStory } from "@/lib/walkback-line";
 
 const DEFAULT_GITHUB_ISSUES_NEW =
@@ -13,7 +14,7 @@ const DEFAULT_SHARE_DESCRIPTION =
 export const OG_SHARE_DEFAULT_PATH = "/og-share-default.svg";
 
 export function storyPath(slug: string): string {
-  return `/story/${encodeURIComponent(slug)}`;
+  return `/story/${encodeRouteSlug(slug)}`;
 }
 
 export function resolvePublicSiteOrigin(): string {
@@ -153,7 +154,7 @@ export function buildStoryReportIssueHref(slug: string, title: string, pageUrl: 
   const override = process.env.NEXT_PUBLIC_REPORT_ISSUES_URL?.trim();
   if (override) {
     const sep = override.includes("?") ? "&" : "?";
-    return `${override}${sep}story=${encodeURIComponent(slug)}`;
+    return `${override}${sep}story=${encodeRouteSlug(slug)}`;
   }
 
   const email = process.env.NEXT_PUBLIC_REPORT_ISSUES_EMAIL?.trim();

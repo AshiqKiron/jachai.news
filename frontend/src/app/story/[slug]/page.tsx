@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { StoryDetailPanel } from "@/components/StoryDetailPanel";
 import { DEMO_STORIES, getStoryBySlug } from "@/lib/demo-data";
+import { decodeRouteSlug } from "@/lib/route-slug";
 import { applySourceDerivedSummaries } from "@/lib/source-digest";
 import { buildStoryShareOpenGraph } from "@/lib/story-share";
 import { resolveStoryBySlug } from "@/lib/stories";
@@ -14,7 +15,7 @@ type Props = {
 };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { slug } = await params;
+  const slug = decodeRouteSlug((await params).slug);
   const resolved = await resolveStoryBySlug(slug);
   if (!resolved) {
     return { title: "Story not found · khatinews.com" };
@@ -46,7 +47,7 @@ export async function generateStaticParams() {
 }
 
 export default async function StoryPage({ params }: Props) {
-  const { slug } = await params;
+  const slug = decodeRouteSlug((await params).slug);
   const demoSeed = getStoryBySlug(slug);
   const initialStory = demoSeed ? applySourceDerivedSummaries(demoSeed) : null;
 

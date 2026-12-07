@@ -4,7 +4,10 @@
  */
 
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import type { Database } from "@/lib/database.types";
 import type { FollowedStoryRecord } from "@/lib/followed-stories";
+
+type StoryFollowInsert = Database["public"]["Tables"]["story_follows"]["Insert"];
 
 async function currentUserId(): Promise<string | null> {
   const supabase = createBrowserSupabaseClient();
@@ -29,10 +32,11 @@ export function syncStoryFollowToServer(slug: string, followed: boolean): void {
       const supabase = createBrowserSupabaseClient();
       if (!supabase) return;
       if (followed) {
-        await supabase.from("story_follows").upsert(
-          { user_id: userId, cluster_slug: slug },
-          { onConflict: "user_id,cluster_slug" },
-        );
+        const row: StoryFollowInsert = { user_id: userId, cluster_slug: slug };
+        const { error } = await supabase.from("story_follows").upsert(row, {
+          onConflict: "user_id,cluster_slug",
+        });
+        if (error) throw error;
         return;
       }
       await supabase.from("story_follows").delete().eq("user_id", userId).eq("cluster_slug", slug);

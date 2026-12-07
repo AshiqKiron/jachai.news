@@ -184,12 +184,20 @@ def _conditional_headers(
     return headers
 
 
+def _plain_feed_text(value: str | None) -> str | None:
+    from app.services.article_enrichment import strip_html_to_text
+
+    if not isinstance(value, str):
+        return None
+    return strip_html_to_text(value)
+
+
 def _parse_feed_body(body: str) -> list[ParsedFeedItem]:
     parsed = feedparser.parse(body)
     items: list[ParsedFeedItem] = []
     for entry in parsed.entries:
         link = getattr(entry, "link", None)
-        title = getattr(entry, "title", None)
+        title = _plain_feed_text(getattr(entry, "title", None))
         if not link or not title:
             continue
 
@@ -203,10 +211,10 @@ def _parse_feed_body(body: str) -> list[ParsedFeedItem]:
                 published_at = None
 
         excerpt = getattr(entry, "summary", None) or getattr(entry, "description", None)
-        excerpt_text = excerpt.strip() if isinstance(excerpt, str) else None
+        excerpt_text = _plain_feed_text(excerpt if isinstance(excerpt, str) else None)
         items.append(
             ParsedFeedItem(
-                title=title.strip(),
+                title=title,
                 url=link.strip(),
                 excerpt=excerpt_text,
                 image_url=extract_entry_image_url(entry, excerpt_text),

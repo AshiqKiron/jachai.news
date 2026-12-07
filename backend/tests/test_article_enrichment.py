@@ -1,4 +1,25 @@
-from app.services.article_enrichment import assess_rumor_coverage, infer_story_topic
+from app.services.article_enrichment import assess_rumor_coverage, infer_story_topic, strip_html_to_text
+from app.services.rss_parser import _parse_feed_body
+
+
+def test_strip_html_decodes_double_escaped_bangla_quotes() -> None:
+    text = strip_html_to_text("বলেন, &amp;lsquo;রুনু&amp;rsquo;।")
+    assert text == "বলেন, ‘রুনু’।"
+
+
+def test_parse_feed_keeps_bangla_headline_unicode() -> None:
+    xml = """<?xml version="1.0" encoding="UTF-8"?>
+    <rss version="2.0"><channel><item>
+      <title>বলেন, &amp;lsquo;রুনু&amp;rsquo;</title>
+      <link>https://samakal.com/whole-country/article/1</link>
+      <description>বলেন, &amp;lsquo;রুনু&amp;rsquo; আরও খবর।</description>
+    </item></channel></rss>"""
+    items = _parse_feed_body(xml)
+    assert len(items) == 1
+    assert items[0].title == "বলেন, ‘রুনু’"
+    assert items[0].excerpt is not None
+    assert "‘রুনু’" in items[0].excerpt
+    assert "&" not in items[0].title
 
 
 def test_assess_rumor_bengali_keyword() -> None:

@@ -7,8 +7,10 @@ path (e.g. The Daily Star sections, Google News search) or soft-block the defaul
 client are pulled fine.
 
 Outlets without a server-pullable native feed (e.g. Kaler Kantho, Ittefaq, The
-Financial Express, Samakal, Somoy News, Dhaka Post) are ingested through their
-Google News search RSS feed instead.
+Financial Express, Somoy News, Dhaka Post) are ingested through their
+Google News search RSS feed instead. Samakal's own feed is used instead of
+Google News: that search feed replaces Bangla headlines with the English site
+title ("The Daily Samakal") when the page text is not extracted.
 
 Jugantor, Risingbd, and Weekly Blitz still return a Cloudflare/JS challenge to
 server pulls. They are seeded with ``ingest_mode`` ``file`` so ownership is stored
@@ -177,7 +179,7 @@ BD_SOURCE_SEED = [
     },
     {
         "name": "Samakal",
-        "feed_url": "https://news.google.com/rss/search?q=site:samakal.com",
+        "feed_url": "https://samakal.com/rss",
         "bias_score": 0.0,
         "owner_name": "Times Media Ltd.",
         "owner_url": "https://samakal.com/",

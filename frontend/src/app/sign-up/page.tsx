@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+
 import { ClientErrorBoundary } from "@/components/ClientErrorBoundary";
 import { SignUpForm } from "@/components/auth/SignUpForm";
 
@@ -9,7 +11,9 @@ export default function SignUpPage() {
         <p className="mt-2 font-bengali text-zinc-400">নতুন অ্যাকাউন্ট</p>
       </div>
       <ClientErrorBoundary title="Sign-up form could not load">
-        <SignUpForm />
+        <Suspense fallback={<p className="text-sm text-zinc-500">Loading…</p>}>
+          <SignUpForm />
+        </Suspense>
       </ClientErrorBoundary>
     </div>
   );

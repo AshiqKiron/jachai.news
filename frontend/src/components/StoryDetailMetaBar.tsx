@@ -17,7 +17,6 @@ type FollowProps = {
   proKnown: boolean;
   followed: boolean;
   onToggleFollow: (slug: string) => void;
-  onLockedClick: () => void;
 };
 
 type Props = FollowProps & {
@@ -43,7 +42,6 @@ export function StoryDetailMetaBar({
   proKnown,
   followed,
   onToggleFollow,
-  onLockedClick,
 }: Props) {
   const topic = topicMetaForStory(story);
   const topicId = topicIdForStory(story);
@@ -94,7 +92,6 @@ export function StoryDetailMetaBar({
           proKnown={proKnown}
           followed={followed}
           onToggleFollow={onToggleFollow}
-          onLockedClick={onLockedClick}
           compact
         />
         <StoryShareBar slug={slug} shareTitle={shareTitle} variant="detail" />

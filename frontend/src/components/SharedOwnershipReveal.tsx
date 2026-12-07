@@ -11,14 +11,13 @@ type Props = {
   articles: ArticleWithSource[];
   isPro: boolean;
   proKnown: boolean;
-  onLockedClick: () => void;
 };
 
 const linkClass =
   "font-medium text-sky-950 underline decoration-sky-400/80 underline-offset-2 hover:text-sky-800 dark:text-sky-50 dark:decoration-sky-300/50 dark:hover:text-white";
 
-/** Story-page count when outlets share an owner or parent. Names are Pro. */
-export function SharedOwnershipReveal({ articles, isPro, proKnown, onLockedClick }: Props) {
+/** Story-page count for every reader. Owner names render only for a registered Pro account. */
+export function SharedOwnershipReveal({ articles, isPro, proKnown }: Props) {
   const analysis = analyzeSharedOwnership(
     articles.map((article) => ({
       sourceName: article.sourceName,
@@ -62,20 +61,7 @@ export function SharedOwnershipReveal({ articles, isPro, proKnown, onLockedClick
             </li>
           ))}
         </ul>
-      ) : (
-        <button
-          type="button"
-          onClick={onLockedClick}
-          disabled={!proKnown}
-          aria-haspopup="dialog"
-          title={proKnown ? "Owner names are a khatinews Pro feature" : "Checking Pro access…"}
-          className="mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-sky-400/70 bg-white/80 px-3 py-1 text-xs font-medium text-sky-950 transition hover:border-sky-500 hover:bg-white disabled:cursor-wait disabled:opacity-70 dark:border-sky-300/40 dark:bg-sky-950/40 dark:text-sky-50 dark:hover:bg-sky-950/70"
-        >
-          <span className="font-bengali">মালিকের নাম দেখুন</span>
-          <span className="text-sky-800/75 dark:text-sky-100/70">· Pro</span>
-          <span className="sr-only">See owner names</span>
-        </button>
-      )}
+      ) : null}
     </section>
   );
 }

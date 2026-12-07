@@ -1,3 +1,4 @@
+import { decodeRouteSlug } from "@/lib/route-slug";
 import { buildStoryShareCard, storyShareMarkCard } from "@/lib/story-share-card";
 import { renderStoryShareCard } from "@/lib/story-share-card-image";
 import { resolveStoryBySlugDirect } from "@/lib/stories";
@@ -12,7 +13,7 @@ type Props = { params: Promise<{ slug: string }> };
 
 /** Public preview. Always the free card: the count, or the khatinews mark. */
 export default async function Image({ params }: Props) {
-  const { slug } = await params;
+  const slug = decodeRouteSlug((await params).slug);
   const resolved = await resolveStoryBySlugDirect(slug);
   const card = resolved ? buildStoryShareCard(resolved.story, false) : storyShareMarkCard();
   return renderStoryShareCard(card);

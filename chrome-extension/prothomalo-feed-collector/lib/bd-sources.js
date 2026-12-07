@@ -253,8 +253,8 @@ export const BD_NEWS_FEEDS = [
   },
   {
     id: "gnews-samakal",
-    label: "Samakal (Google News)",
-    url: "https://news.google.com/rss/search?q=site:samakal.com",
+    label: "Samakal",
+    url: "https://samakal.com/rss",
   },
   {
     id: "gnews-somoynews",

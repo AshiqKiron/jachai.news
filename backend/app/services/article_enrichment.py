@@ -101,9 +101,16 @@ class RumorAssessment:
 
 
 def strip_html_to_text(html: str | None) -> str | None:
+    """Plain Unicode text. Feeds often double-escape quotes as ``&amp;lsquo;``."""
     if not html:
         return None
-    text = unescape(re.sub(r"<[^>]+>", " ", html))
+    text = html
+    for _ in range(3):
+        decoded = unescape(text)
+        if decoded == text:
+            break
+        text = decoded
+    text = unescape(re.sub(r"<[^>]+>", " ", text))
     cleaned = " ".join(text.split())
     if not cleaned:
         return None

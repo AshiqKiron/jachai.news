@@ -9,7 +9,6 @@ type Props = {
   proKnown: boolean;
   followed: boolean;
   onToggleFollow: (slug: string) => void;
-  onLockedClick: () => void;
   compact?: boolean;
 };
 
@@ -20,20 +19,16 @@ export function StoryFollowButton({
   proKnown,
   followed,
   onToggleFollow,
-  onLockedClick,
   compact,
 }: Props) {
   const labelEn = followed ? "Following topic" : "Follow topic";
   const labelBn = followed ? "ফলো করা" : "ফলো টপিক";
 
+  if (!proKnown || !isPro) return null;
+
   function handleClick(event: MouseEvent) {
     event.preventDefault();
     event.stopPropagation();
-    if (!proKnown) return;
-    if (!isPro) {
-      onLockedClick();
-      return;
-    }
     onToggleFollow(slug);
   }
 
@@ -45,18 +40,9 @@ export function StoryFollowButton({
     <button
       type="button"
       onClick={handleClick}
-      disabled={!proKnown}
-      title={
-        !proKnown
-          ? "Checking Pro access…"
-          : !isPro
-            ? "Follow topic is a khatinews Pro feature"
-            : followed
-              ? `Unfollow topic: ${titleBn}`
-              : `Follow topic for updates: ${titleBn}`
-      }
+      title={followed ? `Unfollow topic: ${titleBn}` : `Follow topic for updates: ${titleBn}`}
       aria-pressed={followed}
-      className={`relative z-20 shrink-0 rounded-full border font-medium font-bengali leading-snug transition disabled:cursor-wait disabled:opacity-70 ${sizeClass} ${
+      className={`relative z-20 shrink-0 rounded-full border font-medium font-bengali leading-snug transition ${sizeClass} ${
         followed
           ? "border-accent/40 bg-accent/15 text-accent dark:border-white/30 dark:bg-white/10 dark:text-neutral-50"
           : "border-zinc-800/80 bg-ink-900/70 text-zinc-100 shadow-sm shadow-black/10 hover:border-zinc-600 hover:bg-ink-900/90 hover:text-zinc-50 dark:border-neutral-600 dark:bg-neutral-800 dark:text-neutral-50 dark:shadow-black/30 dark:hover:border-neutral-400 dark:hover:bg-neutral-700"

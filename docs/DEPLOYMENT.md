@@ -95,6 +95,8 @@ Suggested minimum pipeline:
 1. **On PR**: `npm run lint:frontend`, `npm run build:frontend`, optional `docker build -f docker/Dockerfile .`.
 2. **On merge to `main`**: deploy staging → automated or manual smoke → promote prod (API/workers, then frontend).
 
+**Staging on Vercel:** step-by-step in **`docs/VERCEL_STAGING.md`** (frontend root `frontend/`, `API_URL` → staging API).
+
 Document chosen hosts (e.g. Vercel + Fly/Railway) and secrets in your team runbook when decided; keep credentials out of git.
 
 ## Practices that prevent outages

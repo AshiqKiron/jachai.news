@@ -17,11 +17,10 @@ type Props = {
   articles: VaultArticle[];
   /** Original headline and text. Free readers see the removal line only. */
   showOriginal: boolean;
-  onLockedClick: () => void;
 };
 
 /** The pulled page, kept. The removal line is the card; the wording is Pro. */
-export function TakenDownVault({ articles, showOriginal, onLockedClick }: Props) {
+export function TakenDownVault({ articles, showOriginal }: Props) {
   const removed = takenDownArticles(articles);
   if (removed.length === 0) return null;
 
@@ -75,18 +74,7 @@ export function TakenDownVault({ articles, showOriginal, onLockedClick }: Props)
                   </p>
                 ) : null}
               </div>
-            ) : (
-              <button
-                type="button"
-                onClick={onLockedClick}
-                aria-haspopup="dialog"
-                className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-amber-400/80 bg-white/80 px-3 py-1 text-xs font-medium text-amber-950 transition hover:border-amber-500 hover:bg-white dark:border-amber-300/40 dark:bg-amber-950/40 dark:text-amber-50 dark:hover:bg-amber-950/70"
-              >
-                <span className="font-bengali">যা লেখা ছিল দেখুন</span>
-                <span className="text-amber-800/75 dark:text-amber-100/70">· Pro</span>
-                <span className="sr-only">See the original headline and text</span>
-              </button>
-            )}
+            ) : null}
           </article>
         );
       })}

@@ -7,7 +7,6 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "reac
 import { HomeArchiveLink, HomeStoriesSectionTitle } from "@/components/HomeArchiveLink";
 import { HomeTopicFilter } from "@/components/HomeTopicFilter";
 import { LoadMoreButton } from "@/components/LoadMoreButton";
-import { PaywallModal } from "@/components/PaywallModal";
 import { StoryFeedCard } from "@/components/StoryFeedCard";
 import {
   isTopStoriesCacheFresh,
@@ -23,6 +22,7 @@ import {
   toggleStoryFollowed,
 } from "@/lib/followed-stories";
 import { HOME_TOP_STORIES_LIMIT } from "@/lib/subscription-features";
+import { useProAccess } from "@/lib/use-pro-access";
 import { FIRST_HEADLINE_PREVIEW_SLUG } from "@/lib/first-headline";
 import { WALKBACK_PREVIEW_SLUG } from "@/lib/walkback-line";
 import { etagFromContentFingerprint } from "@/lib/feed-etag";
@@ -63,10 +63,8 @@ export function HomeStoryGridClient() {
   const searchParams = useSearchParams();
   const [stories, setStories] = useState<Story[]>(INITIAL_STORIES);
   const [activeTopicId, setActiveTopicId] = useState<StoryTopicId>("all");
-  const [isPro, setIsPro] = useState(false);
-  const [proKnown, setProKnown] = useState(false);
+  const { isPro, proKnown } = useProAccess();
   const [followedSlugs, setFollowedSlugs] = useState<string[]>([]);
-  const [paywallOpen, setPaywallOpen] = useState(false);
   const [feedTotal, setFeedTotal] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -156,26 +154,6 @@ export function HomeStoryGridClient() {
     };
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        const response = await fetch("/api/me/pro");
-        if (!response.ok || cancelled) return;
-        const payload = (await response.json()) as { isPro?: boolean };
-        if (cancelled) return;
-        setIsPro(Boolean(payload.isPro));
-      } catch {
-        /* treat as non-Pro */
-      } finally {
-        if (!cancelled) setProKnown(true);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   const pinnedStories = useMemo(() => withPinnedPreviews(stories), [stories]);
 
   const visibleTopicIds = useMemo(() => visibleTopicIdsForStories(pinnedStories), [pinnedStories]);
@@ -251,6 +229,7 @@ export function HomeStoryGridClient() {
             <HomeStoriesSectionTitle />
             <HomeArchiveLink />
           </div>
+          {proKnown && isPro ? (
           <div className="mb-4 space-y-2 rounded-lg border border-amber-300/70 bg-amber-50 px-3 py-2.5 text-sm text-amber-950 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-50">
             <p>
               <span className="font-bengali font-medium">ডেমো — সরিয়ে নেওয়া খবরের ভল্ট</span>
@@ -286,20 +265,21 @@ export function HomeStoryGridClient() {
               </Link>
             </p>
           </div>
+          ) : null}
           <div className="grid gap-4 md:grid-cols-2">
             {filteredStories.map((story) => (
               <div key={story.slug} className="min-w-0">
-                {story.slug === TAKEN_DOWN_PREVIEW_SLUG ? (
+                {proKnown && isPro && story.slug === TAKEN_DOWN_PREVIEW_SLUG ? (
                   <p className="mb-2 text-xs font-medium text-amber-800 dark:text-amber-200">
                     <span className="font-bengali">নমুনা · ভল্ট</span>
                     <span className="text-amber-900/70 dark:text-amber-100/60"> · Vault demo card</span>
                   </p>
-                ) : story.slug === WALKBACK_PREVIEW_SLUG ? (
+                ) : proKnown && isPro && story.slug === WALKBACK_PREVIEW_SLUG ? (
                   <p className="mb-2 text-xs font-medium text-amber-800 dark:text-amber-200">
                     <span className="font-bengali">নমুনা · ওয়াকব্যাক</span>
                     <span className="text-amber-900/70 dark:text-amber-100/60"> · Walk-back demo card</span>
                   </p>
-                ) : story.slug === FIRST_HEADLINE_PREVIEW_SLUG ? (
+                ) : proKnown && isPro && story.slug === FIRST_HEADLINE_PREVIEW_SLUG ? (
                   <p className="mb-2 text-xs font-medium text-rose-800 dark:text-rose-200">
                     <span className="font-bengali">নমুনা · প্রথম শিরোনাম</span>
                     <span className="text-rose-900/70 dark:text-rose-100/60"> · First headline demo card</span>
@@ -312,7 +292,6 @@ export function HomeStoryGridClient() {
                   proKnown={proKnown}
                   followed={followedSet.has(story.slug)}
                   onToggleFollow={handleToggleFollow}
-                  onFollowLocked={() => setPaywallOpen(true)}
                 />
               </div>
             ))}
@@ -336,12 +315,6 @@ export function HomeStoryGridClient() {
         </div>
       </aside>
     </section>
-
-    <PaywallModal
-      open={paywallOpen}
-      onClose={() => setPaywallOpen(false)}
-      featureId="follow_story"
-    />
     </>
   );
 }

@@ -8,6 +8,7 @@ import {
   type StoryTopicId,
   topicIdForStory,
 } from "@/lib/story-topics";
+import { sessionHasProAccess } from "@/lib/pro-session";
 import { readTrackArticleClicksEnabled } from "@/lib/track-article-clicks-pref";
 import { syncArticleClickToServer, syncStoryReadToServer } from "@/lib/story-activity-sync";
 import type { Story } from "@/lib/demo-data";
@@ -141,7 +142,7 @@ export function recordArticleClick(input: {
   perspective: Perspective;
   biasScore?: number | null;
 }): void {
-  if (!readTrackArticleClicksEnabled()) return;
+  if (!sessionHasProAccess() || !readTrackArticleClicksEnabled()) return;
 
   const history = readRaw();
   const entry: ArticleClickEntry = {

@@ -11,11 +11,10 @@ type Props = {
   articles: ArticleWithSource[];
   isPro: boolean;
   proKnown: boolean;
-  onLockedClick: () => void;
 };
 
-/** Story-page count when outlets attribute a story to someone they don't name. Who hid it is Pro. */
-export function UnnamedSourceReveal({ articles, isPro, proKnown, onLockedClick }: Props) {
+/** Story-page count for every reader. Which papers hid the name renders only for a registered Pro account. */
+export function UnnamedSourceReveal({ articles, isPro, proKnown }: Props) {
   const analysis = analyzeUnnamedSource(
     articles.map((article) => ({
       sourceName: article.sourceName,
@@ -61,24 +60,7 @@ export function UnnamedSourceReveal({ articles, isPro, proKnown, onLockedClick }
             </p>
           )}
         </div>
-      ) : (
-        <button
-          type="button"
-          onClick={onLockedClick}
-          disabled={!proKnown}
-          aria-haspopup="dialog"
-          title={
-            proKnown
-              ? "Which papers hid the name is a khatinews Pro feature"
-              : "Checking Pro access…"
-          }
-          className="mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-teal-400/70 bg-white/80 px-3 py-1 text-xs font-medium text-teal-950 transition hover:border-teal-500 hover:bg-white disabled:cursor-wait disabled:opacity-70 dark:border-teal-300/40 dark:bg-teal-950/40 dark:text-teal-50 dark:hover:bg-teal-950/70"
-        >
-          <span className="font-bengali">কোন কাগজ নাম লুকিয়েছে</span>
-          <span className="text-teal-800/75 dark:text-teal-100/70">· Pro</span>
-          <span className="sr-only">See which papers hid the name</span>
-        </button>
-      )}
+      ) : null}
     </section>
   );
 }

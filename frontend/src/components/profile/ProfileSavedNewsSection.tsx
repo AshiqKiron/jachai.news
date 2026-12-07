@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { ProfileProUpsell } from "@/components/profile/ProfileProUpsell";
 import { readStoryCache, readTopStoriesCache } from "@/lib/client-story-cache";
 import { hydrateClientStory } from "@/lib/client-story-hydrate";
 import { DEMO_STORIES, type Story } from "@/lib/demo-data";
@@ -14,6 +13,7 @@ import {
   type FollowedStoryRecord,
 } from "@/lib/followed-stories";
 import { storySubtitle } from "@/lib/mixed-script-text";
+import { encodeRouteSlug } from "@/lib/route-slug";
 import { readReadingHistory } from "@/lib/reading-history";
 
 type Props = {
@@ -64,7 +64,7 @@ function rowFromRecord(record: FollowedStoryRecord): SavedRow {
 
 async function fetchStoryRow(slug: string): Promise<SavedRow | null> {
   try {
-    const response = await fetch(`/api/story/${encodeURIComponent(slug)}`);
+    const response = await fetch(`/api/story/${encodeRouteSlug(slug)}`);
     if (!response.ok) return null;
     const payload = (await response.json()) as { story?: Story };
     if (!payload.story) return null;
@@ -127,19 +127,8 @@ export function ProfileSavedNewsSection({ isPro, proKnown }: Props) {
     };
   }, [isPro, slugsKey, records]);
 
-  if (!proKnown) {
+  if (!proKnown || !isPro) {
     return null;
-  }
-
-  if (!isPro) {
-    return (
-      <ProfileProUpsell
-        titleEn="Saved news"
-        titleBn="সংরক্ষিত খবর"
-        bodyEn="Follow stories on home or story pages with khatinews Pro — they’ll show up here for quick access."
-        bodyBn="Pro-তে খবর ফলো করুন — এখানে দ্রুত খুঁজে পাবেন"
-      />
-    );
   }
 
   return (

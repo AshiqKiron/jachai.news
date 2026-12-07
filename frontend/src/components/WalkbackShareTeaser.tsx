@@ -1,10 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { storyShareCardPath } from "@/lib/story-share-card";
-import { WALKBACK_PREVIEW_SLUG } from "@/lib/walkback-line";
 
 type Props = {
   slug: string;
@@ -13,10 +11,10 @@ type Props = {
   proKnown: boolean;
 };
 
-/** Pro shares lead with the buried line; free readers see what the card would carry. */
+/** Registered Pro readers see the share card that leads with the buried line. */
 export function WalkbackShareTeaser({ slug, sentence, isPro, proKnown }: Props) {
   const [cardUrl, setCardUrl] = useState<string | null>(null);
-  const showLiveCard = isPro || slug === WALKBACK_PREVIEW_SLUG;
+  const showLiveCard = isPro;
 
   useEffect(() => {
     if (!showLiveCard || !proKnown) return;
@@ -71,18 +69,6 @@ export function WalkbackShareTeaser({ slug, sentence, isPro, proKnown }: Props) 
           <p className="mt-4 text-[10px] text-slate-500">khatinews.com</p>
         </div>
       )}
-
-      {!isPro && proKnown ? (
-        <p className="mt-3 text-sm text-amber-950 dark:text-amber-50">
-          <Link href="/pro" className="font-medium text-amber-900 underline decoration-amber-600/60 underline-offset-2 dark:text-amber-100">
-            Go Pro
-          </Link>
-          <span className="text-amber-900/80 dark:text-amber-100/75">
-            {" "}
-            to send this line on the card.
-          </span>
-        </p>
-      ) : null}
     </section>
   );
 }

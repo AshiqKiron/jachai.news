@@ -57,9 +57,9 @@ export function InfoTooltip({
               : "bottom-full mb-2"
           }`}
         >
-          <span className="block text-xs leading-snug text-zinc-100">{message}</span>
+          <span className="block text-xs leading-snug text-white">{message}</span>
           {messageBn ? (
-            <span className="font-bengali mt-1.5 block text-[11px] leading-snug text-zinc-400">
+            <span className="font-bengali mt-1.5 block text-[11px] leading-snug text-neutral-200">
               {messageBn}
             </span>
           ) : null}

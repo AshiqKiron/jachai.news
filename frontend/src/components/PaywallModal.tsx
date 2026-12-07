@@ -16,6 +16,7 @@ import {
   formatPlanPriceSuffix,
   getYearlyPlanSavings,
 } from "@/lib/subscription-plans";
+import { useProAccess } from "@/lib/use-pro-access";
 
 type Props = {
   open: boolean;
@@ -27,6 +28,7 @@ type Props = {
 export function PaywallModal({ open, onClose, featureId }: Props) {
   const pathname = usePathname();
   const onPlansPage = pathname === "/pro";
+  const { isPro, registered, proKnown } = useProAccess();
 
   const handleEscape = useCallback(
     (event: KeyboardEvent) => {
@@ -148,20 +150,49 @@ export function PaywallModal({ open, onClose, featureId }: Props) {
         </ul>
 
         <div className="mt-6 flex flex-col gap-2.5">
-          <button
-            type="button"
-            disabled
-            title={`${SUBSCRIPTION_PAYMENT_PROVIDER} checkout coming soon`}
-            className="w-full cursor-not-allowed rounded-lg bg-accent px-4 py-3 text-sm font-semibold text-white opacity-60 dark:text-black"
-          >
-            {monthlyPlan
-              ? `Get Pro — ${formatPlanPrice(monthlyPlan.amountBdt)}/mo`
-              : "Get khatinews Pro"}
-          </button>
-          <p className="text-center text-xs leading-relaxed text-zinc-500">
-            Secure checkout with {SUBSCRIPTION_PAYMENT_PROVIDER} opens soon. Cancel anytime — news
-            stays free for everyone.
-          </p>
+          {!proKnown ? (
+            <p className="text-center text-sm text-zinc-500">Checking your account…</p>
+          ) : isPro ? (
+            <p className="text-center text-sm text-zinc-300">This account already has khatinews Pro.</p>
+          ) : !registered ? (
+            <>
+              <Link
+                href="/sign-up?next=/pro"
+                onClick={onClose}
+                className="w-full rounded-lg bg-accent px-4 py-3 text-center text-sm font-semibold text-white dark:text-black"
+              >
+                Create an account
+              </Link>
+              <Link
+                href="/sign-in?next=/pro"
+                onClick={onClose}
+                className="w-full rounded-lg border border-zinc-700 px-4 py-2.5 text-center text-sm font-medium text-zinc-200 transition hover:bg-zinc-800"
+              >
+                Sign in
+              </Link>
+              <p className="text-center text-xs leading-relaxed text-zinc-500">
+                Pro is tied to a khatinews account. Register first, then subscribe. News stays free
+                without an account.
+              </p>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                disabled
+                title={`${SUBSCRIPTION_PAYMENT_PROVIDER} checkout coming soon`}
+                className="w-full cursor-not-allowed rounded-lg bg-accent px-4 py-3 text-sm font-semibold text-white opacity-60 dark:text-black"
+              >
+                {monthlyPlan
+                  ? `Get Pro — ${formatPlanPrice(monthlyPlan.amountBdt)}/mo`
+                  : "Get khatinews Pro"}
+              </button>
+              <p className="text-center text-xs leading-relaxed text-zinc-500">
+                Secure checkout with {SUBSCRIPTION_PAYMENT_PROVIDER} opens soon. Cancel anytime — news
+                stays free for everyone.
+              </p>
+            </>
+          )}
 
           {!onPlansPage ? (
             <Link

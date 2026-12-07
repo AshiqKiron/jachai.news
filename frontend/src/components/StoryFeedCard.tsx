@@ -24,7 +24,6 @@ type Props = {
   proKnown?: boolean;
   followed?: boolean;
   onToggleFollow?: (slug: string) => void;
-  onFollowLocked?: () => void;
 };
 
 function blindspotAxis(story: Story): BlindspotAxisPerspective | null {
@@ -52,12 +51,11 @@ export function StoryFeedCard({
   proKnown = false,
   followed = false,
   onToggleFollow,
-  onFollowLocked,
 }: Props) {
   const axis = coverageSpectrumModeForStory(story) === "government" ? blindspotAxis(story) : null;
   const leadImage = resolveStoryLeadImageUrl(story);
   const topic = topicMetaForStory(story);
-  const showFollow = Boolean(onToggleFollow && onFollowLocked);
+  const showFollow = Boolean(proKnown && isPro && onToggleFollow);
   const isHome = variant === "home";
   const sourceCount = story.articles.length;
   const subtitle = storySubtitle(story.title, story.titleBn);
@@ -119,7 +117,6 @@ export function StoryFeedCard({
             proKnown={proKnown}
             followed={followed}
             onToggleFollow={onToggleFollow!}
-            onLockedClick={onFollowLocked!}
             compact
           />
         ) : null}
