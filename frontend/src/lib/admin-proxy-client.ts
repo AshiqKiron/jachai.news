@@ -11,7 +11,13 @@ export const ADMIN_INGEST_CLIENT_TIMEOUT_MS = 16 * 60 * 1000;
 export const ADMIN_SOURCES_CLIENT_TIMEOUT_MS = 20_000;
 
 function requestErrorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
+  if (error instanceof Error) {
+    if (error.message === "fetch failed" || error.message === "Request timed out") {
+      return "Could not reach the admin API. Check that the app server is running and refresh the page.";
+    }
+    return error.message;
+  }
+  return fallback;
 }
 
 export async function postAdminRoute<T>(

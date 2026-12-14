@@ -18,7 +18,7 @@ export function formatIngestScheduleHint(schedule: AdminIngestSchedule): string 
   if (schedule.scheduler_enabled) {
     return `Automatic pulls run about ${ingestIntervalLabel(schedule.interval_minutes).toLowerCase()} when Celery beat is running.`;
   }
-  return "Set REDIS_URL and run Celery beat for automatic pulls, or use an external cron calling POST /api/v1/ingest.";
+  return "Run Celery beat (REDIS_URL), or enable Vercel Cron on GET /api/cron/ingest (see frontend/.env.example).";
 }
 
 export function nextIngestPullEstimate(schedule: AdminIngestSchedule): string | null {

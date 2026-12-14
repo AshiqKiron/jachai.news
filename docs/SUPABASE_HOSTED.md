@@ -51,3 +51,12 @@ Local storage is still updated first; server writes are best-effort in the backg
 ## 4. News tables (same database)
 
 Point `backend/.env` at the Supabase **transaction pooler** (`DATABASE_POOLER_URL`, `DATABASE_POOL_MODE=pgbouncer`). Start the API or run ingest — `backend/migrations/*.sql` (including `009_comprehensive_storage.sql`) apply on that same Supabase database.
+
+## 5. Keep the database active (pause emails)
+
+Free-tier Supabase projects can pause after a week without activity. **Automatic RSS ingest once per day** touches Postgres and avoids that email.
+
+1. **Production (Vercel + hosted API)** — `frontend/vercel.json` schedules **`GET /api/cron/ingest`** daily (~midnight Bangladesh, `0 18 * * *` UTC). In the Vercel project, set server env: **`CRON_SECRET`** (random string) and **`INGEST_API_KEY`** (must match the backend), plus **`API_URL`** pointing at your FastAPI origin.
+2. **Docker / always-on workers** — `npm run stack:up:supabase` with the **beat** service and `INGEST_SCHEDULER_ENABLED=true`. Default interval is **24 hours** (`ingest_interval_minutes` = 1440 in `app_settings`; change in admin → RSS ingest → pull frequency).
+
+After deploy, confirm in admin **Recent ingest runs** that an automatic or cron-triggered pull completes at least once per day.

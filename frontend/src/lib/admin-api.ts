@@ -1,11 +1,7 @@
 import { unstable_cache } from "next/cache";
 
 import { SERVER_API_BASE, serverApiOrigin } from "@/lib/api-base";
-import {
-  API_LISTING_TIMEOUT_MS,
-  API_WRITE_TIMEOUT_MS,
-  fetchJsonSafe,
-} from "@/lib/api-resilience";
+import { API_WRITE_TIMEOUT_MS, fetchJsonSafe } from "@/lib/api-resilience";
 import {
   fetchAdminIngestJobStatus,
   startAdminIngest,
@@ -21,6 +17,8 @@ const ADMIN_HEALTH_TIMEOUT_MS = 500;
 /** Overview embeds every source row — allow slower DB reads than public listings. */
 const ADMIN_OVERVIEW_TIMEOUT_MS = 20_000;
 export const ADMIN_SOURCES_LIST_TIMEOUT_MS = 20_000;
+/** Ingest history + schedule hit the same remote Postgres as overview. */
+const ADMIN_INGEST_OPS_TIMEOUT_MS = ADMIN_OVERVIEW_TIMEOUT_MS;
 
 function adminHeaders(): HeadersInit {
   const headers: HeadersInit = { Accept: "application/json" };
@@ -61,6 +59,18 @@ export async function fetchAdminOverview(): Promise<AdminOverview | null> {
   return result.ok ? result.data : null;
 }
 
+function adminBackendActionError(error: unknown, action: string): Error {
+  if (error instanceof Error) {
+    if (error.message === "fetch failed" || error.message === "Request timed out") {
+      return new Error(
+        `Backend unreachable — could not ${action}. Start the API (npm run dev:backend or npm run stack:up) and verify API_URL on the Next server.`,
+      );
+    }
+    return error;
+  }
+  return new Error(`Could not ${action}.`);
+}
+
 export async function fetchAdminSources(): Promise<AdminSourceStat[]> {
   const result = await fetchJsonSafe<AdminSourceStat[]>(`${API_BASE}/admin/sources`, {
     headers: adminHeaders(),
@@ -68,9 +78,7 @@ export async function fetchAdminSources(): Promise<AdminSourceStat[]> {
     timeoutMs: ADMIN_SOURCES_LIST_TIMEOUT_MS,
   });
   if (!result.ok) {
-    const message =
-      result.error instanceof Error ? result.error.message : "Could not load sources from API.";
-    throw new Error(message);
+    throw adminBackendActionError(result.error, "load RSS feeds");
   }
   return result.data;
 }
@@ -109,7 +117,7 @@ export async function fetchAdminIngestRuns(): Promise<AdminIngestRun[] | null> {
   const result = await fetchJsonSafe<AdminIngestRun[]>(`${API_BASE}/admin/ingest-runs`, {
     headers: adminHeaders(),
     cache: "no-store",
-    timeoutMs: API_LISTING_TIMEOUT_MS,
+    timeoutMs: ADMIN_INGEST_OPS_TIMEOUT_MS,
   });
   return result.ok ? result.data : null;
 }
@@ -118,7 +126,7 @@ export async function fetchAdminIngestSchedule(): Promise<AdminIngestSchedule | 
   const result = await fetchJsonSafe<AdminIngestSchedule>(`${API_BASE}/admin/ingest-schedule`, {
     headers: adminHeaders(),
     cache: "no-store",
-    timeoutMs: API_LISTING_TIMEOUT_MS,
+    timeoutMs: ADMIN_INGEST_OPS_TIMEOUT_MS,
   });
   return result.ok ? result.data : null;
 }
@@ -135,18 +143,6 @@ export async function updateAdminIngestSchedule(intervalMinutes: number): Promis
     throw new Error(detail || `Update ingest schedule failed (${response.status})`);
   }
   return (await response.json()) as AdminIngestSchedule;
-}
-
-function adminBackendActionError(error: unknown, action: string): Error {
-  if (error instanceof Error) {
-    if (error.message === "fetch failed" || error.message === "Request timed out") {
-      return new Error(
-        `Backend unreachable — could not ${action}. Start the API (npm run dev:backend or npm run stack:up) and verify API_URL on the Next server.`,
-      );
-    }
-    return error;
-  }
-  return new Error(`Could not ${action}.`);
 }
 
 export async function createAdminSource(payload: {

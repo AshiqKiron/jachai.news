@@ -273,9 +273,15 @@ export function AdminIngestPanel({ initialSchedule = null, initialRuns = [], sou
 
       if (response.status === 202) {
         const accepted = JSON.parse(raw) as IngestAccepted;
-        setRunStatusLabel("Queued on worker…");
+        setRunStatusLabel(
+          accepted.job_id === INLINE_INGEST_JOB_ID ? "Pulling feeds…" : "Queued on worker…",
+        );
         setProgressPercent(2);
-        await watchIngestJob(accepted.job_id, token);
+        if (accepted.job_id === INLINE_INGEST_JOB_ID) {
+          await watchInlineIngest(token);
+        } else {
+          await watchIngestJob(accepted.job_id, token);
+        }
         return;
       }
       if (response.ok) {

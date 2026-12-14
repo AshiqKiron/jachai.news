@@ -12,6 +12,7 @@ from app.core.rate_limit import redis_unreachable
 from app.core.database import SessionLocal
 from app.schemas.ingest import IngestAcceptedResponse, IngestJobStatusResponse, IngestResponse
 from app.services.ingest_live import (
+    INLINE_INGEST_JOB_ID,
     begin_inline_ingest,
     finish_inline_ingest,
     inline_ingest_status,
@@ -32,6 +33,51 @@ async def _record_inline_failure(started_at: datetime, error: BaseException) -> 
     from app.services.ingest_runs import record_ingest_failure
 
     await record_ingest_failure(trigger="manual", started_at=started_at, error=error)
+
+
+async def _run_inline_ingest(*, started_at: datetime) -> None:
+    """Pull feeds in-process; progress via inline_ingest_status / GET /ingest/jobs/inline."""
+    try:
+        async with SessionLocal() as db:
+            try:
+                result = await run_rss_ingest(db, on_source_finished=note_inline_ingest_progress)
+            except SQLAlchemyError as exc:
+                await db.rollback()
+                raise exc
+    except DBAPIError as exc:
+        await notify_ingest_failed(exc, channel="api")
+        await _record_inline_failure(started_at, exc)
+        detail = "Database timed out during ingest. Try again or run ingest via Celery worker."
+        if "statement timeout" not in str(exc).lower():
+            detail = "Database error during ingest. Try again."
+        publish_inline_ingest_error(detail)
+        return
+    except SQLAlchemyError as exc:
+        await notify_ingest_failed(exc, channel="api")
+        await _record_inline_failure(started_at, exc)
+        publish_inline_ingest_error("Database error during ingest. Partial pulls may have saved; try again.")
+        return
+    except Exception as exc:
+        await notify_ingest_failed(exc, channel="api")
+        await _record_inline_failure(started_at, exc)
+        detail = redact_secrets(str(exc))[:500] or "Ingest failed unexpectedly."
+        publish_inline_ingest_error(detail)
+        return
+
+    await notify_ingest_finished(result, channel="api")
+    from app.services.ingest_runs import record_ingest_success
+
+    await record_ingest_success(trigger="manual", started_at=started_at, result=result)
+    body = ingest_response_from_result(result)
+    publish_inline_ingest_success(body)
+
+
+async def _inline_ingest_task(started_at: datetime) -> None:
+    try:
+        await _run_inline_ingest(started_at=started_at)
+    finally:
+        _ingest_lock.release()
+        finish_inline_ingest()
 
 
 def _check_ingest_key(x_ingest_key: str | None) -> None:
@@ -67,55 +113,12 @@ async def trigger_rss_ingest(
             body = IngestAcceptedResponse(job_id=task.id)
             return JSONResponse(status_code=status.HTTP_202_ACCEPTED, content=body.model_dump())
 
+    await _ingest_lock.acquire()
     started_at = datetime.now(timezone.utc)
     begin_inline_ingest()
-    try:
-        try:
-            async with _ingest_lock:
-                async with SessionLocal() as db:
-                    try:
-                        result = await run_rss_ingest(db, on_source_finished=note_inline_ingest_progress)
-                    except SQLAlchemyError as exc:
-                        await db.rollback()
-                        raise exc
-        except DBAPIError as exc:
-            await notify_ingest_failed(exc, channel="api")
-            await _record_inline_failure(started_at, exc)
-            detail = "Database timed out during ingest. Try again or run ingest via Celery worker."
-            if "statement timeout" in str(exc).lower():
-                publish_inline_ingest_error(detail)
-                raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=detail) from exc
-            detail = "Database error during ingest. Try again."
-            publish_inline_ingest_error(detail)
-            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=detail) from exc
-        except SQLAlchemyError as exc:
-            await notify_ingest_failed(exc, channel="api")
-            await _record_inline_failure(started_at, exc)
-            detail = "Database error during ingest. Partial pulls may have saved; try again."
-            publish_inline_ingest_error(detail)
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail=detail,
-            ) from exc
-        except Exception as exc:
-            await notify_ingest_failed(exc, channel="api")
-            await _record_inline_failure(started_at, exc)
-            detail = redact_secrets(str(exc))[:500] or "Ingest failed unexpectedly."
-            publish_inline_ingest_error(detail)
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=detail,
-            ) from exc
-
-        await notify_ingest_finished(result, channel="api")
-        from app.services.ingest_runs import record_ingest_success
-
-        await record_ingest_success(trigger="manual", started_at=started_at, result=result)
-        body = ingest_response_from_result(result)
-        publish_inline_ingest_success(body)
-        return body
-    finally:
-        finish_inline_ingest()
+    asyncio.create_task(_inline_ingest_task(started_at))
+    body = IngestAcceptedResponse(job_id=INLINE_INGEST_JOB_ID)
+    return JSONResponse(status_code=status.HTTP_202_ACCEPTED, content=body.model_dump())
 
 
 @router.get(
@@ -139,9 +142,15 @@ async def get_rss_ingest_job(
     x_ingest_key: str | None = Header(default=None, alias="X-Ingest-Key"),
 ) -> IngestJobStatusResponse:
     _check_ingest_key(x_ingest_key)
+    cleaned = job_id.strip()
+    if cleaned == INLINE_INGEST_JOB_ID:
+        active = inline_ingest_status()
+        if active is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ingest job not found.")
+        return active
     if not settings.redis_url:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Ingest job status requires REDIS_URL (Celery result backend).",
         )
-    return get_ingest_job_status(job_id)
+    return get_ingest_job_status(cleaned)
