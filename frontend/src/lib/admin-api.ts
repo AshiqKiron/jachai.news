@@ -1,3 +1,5 @@
+import "server-only";
+
 import { unstable_cache } from "next/cache";
 
 import { SERVER_API_BASE, serverApiOrigin } from "@/lib/api-base";
@@ -7,7 +9,13 @@ import {
   startAdminIngest,
   type StartAdminIngestResult,
 } from "@/lib/admin-ingest-server";
-import type { AdminIngestRun, AdminIngestSchedule, AdminSourceStat, IngestResponse } from "@/lib/admin-types";
+import type {
+  AdminIngestRun,
+  AdminIngestSchedule,
+  AdminOverview,
+  AdminSourceStat,
+  IngestResponse,
+} from "@/lib/admin-types";
 
 export { fetchAdminIngestJobStatus, startAdminIngest, type StartAdminIngestResult };
 
@@ -27,28 +35,7 @@ function adminHeaders(): HeadersInit {
   return headers;
 }
 
-export type AdminOverview = {
-  articles_total: number;
-  clusters_total: number;
-  sources_total: number;
-  rumors_total: number;
-  latest_article_at: string | null;
-  latest_cluster_at: string | null;
-  sources: AdminSourceStat[];
-  recent_clusters: {
-    id: number;
-    slug: string;
-    title: string;
-    created_at: string;
-    article_count: number;
-  }[];
-  ai_provider: string;
-  ingest_key_configured: boolean;
-  groq_configured: boolean;
-  gemini_configured: boolean;
-  ingest_schedule: AdminIngestSchedule;
-  recent_ingest_runs?: AdminIngestRun[];
-};
+export type { AdminOverview } from "@/lib/admin-types";
 
 export async function fetchAdminOverview(): Promise<AdminOverview | null> {
   const result = await fetchJsonSafe<AdminOverview>(`${API_BASE}/admin/overview`, {

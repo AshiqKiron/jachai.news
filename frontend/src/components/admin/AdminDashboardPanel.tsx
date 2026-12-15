@@ -7,7 +7,7 @@ import { AdminIngestPanel } from "@/components/AdminIngestPanel";
 import { AdminSourcesPanel } from "@/components/AdminSourcesPanel";
 import { AdminUsersPanel } from "@/components/admin/AdminUsersPanel";
 import { ClientErrorBoundary } from "@/components/ClientErrorBoundary";
-import type { AdminOverview } from "@/lib/admin-api";
+import type { AdminOverview } from "@/lib/admin-types";
 import { collectAdminIssues, countIssuesBySeverity, type AdminIssue } from "@/lib/admin-issues";
 import type { AdminSystemInfo } from "@/lib/admin-system-info";
 import { DEV_BACKEND_ORIGIN } from "@/lib/api-base";

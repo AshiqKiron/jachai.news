@@ -1,8 +1,45 @@
+export type AdminClusterPreview = {
+  id: number;
+  slug: string;
+  title: string;
+  created_at: string;
+  article_count: number;
+};
+
+export type AdminOverview = {
+  articles_total: number;
+  clusters_total: number;
+  sources_total: number;
+  rumors_total: number;
+  latest_article_at: string | null;
+  latest_cluster_at: string | null;
+  sources: AdminSourceStat[];
+  recent_clusters: AdminClusterPreview[];
+  ai_provider: string;
+  ingest_key_configured: boolean;
+  groq_configured: boolean;
+  gemini_configured: boolean;
+  ingest_schedule: AdminIngestSchedule;
+  recent_ingest_runs?: AdminIngestRun[];
+};
+
 export type AdminIngestSchedule = {
   interval_minutes: number;
   allowed_intervals_minutes: number[];
   scheduler_enabled: boolean;
   last_scheduled_at: string | null;
+};
+
+export type SourceIngestMode = "rss" | "file";
+
+export type AdminSourceStat = {
+  source_id: number;
+  name: string;
+  feed_url: string;
+  article_count: number;
+  bias_score: number | null;
+  disabled: boolean;
+  ingest_mode: SourceIngestMode;
 };
 
 export type AdminIngestRunStatus = "success" | "partial" | "failed";
@@ -22,18 +59,6 @@ export type AdminIngestRun = {
   clusters_created?: number;
   feeds_not_modified: number;
   error?: string | null;
-};
-
-export type SourceIngestMode = "rss" | "file";
-
-export type AdminSourceStat = {
-  source_id: number;
-  name: string;
-  feed_url: string;
-  article_count: number;
-  bias_score: number | null;
-  disabled: boolean;
-  ingest_mode: SourceIngestMode;
 };
 
 export type IngestSourceOutcome = {

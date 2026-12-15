@@ -64,7 +64,8 @@ app.add_middleware(
     allow_origins=_browser_origins(),
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "Accept", "X-Admin-Key", "X-Ingest-Key"],
+    # Admin/ingest keys are server-to-server only — never from browser CORS preflights.
+    allow_headers=["Authorization", "Content-Type", "Accept"],
 )
 app.add_middleware(SecurityHeadersMiddleware)
 

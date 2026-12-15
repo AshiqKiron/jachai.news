@@ -10,7 +10,7 @@ import feedparser
 import httpx
 
 from app.core.config import settings
-from app.services.ai_input_sanitizer import InputValidationError, validate_http_url
+from app.services.ai_input_sanitizer import InputValidationError, validate_http_url, validate_image_http_url
 from app.services.outbound_http import PublicFetchError, assert_public_fetch_url
 
 IMAGE_SRC_RE = re.compile(r"""<img[^>]+src=["']([^"']+)["']""", re.IGNORECASE)
@@ -51,7 +51,7 @@ def _normalize_image_url(url: str | None) -> str | None:
     if cleaned.startswith("//"):
         cleaned = f"https:{cleaned}"
     try:
-        return validate_http_url(cleaned)
+        return validate_image_http_url(cleaned)
     except InputValidationError:
         return None
 

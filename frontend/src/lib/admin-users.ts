@@ -1,6 +1,9 @@
+import "server-only";
+
 import type { User } from "@supabase/supabase-js";
 
 import { isAdminEmail } from "@/lib/admin-auth";
+import { sanitizeDisplayName } from "@/lib/auth-input";
 import type { AdminUserPlan, AdminUserRecord, AdminUsersListResponse } from "@/lib/admin-user-types";
 import type { Database, SubscriptionPlan } from "@/lib/database.types";
 import { isActiveProSubscription } from "@/lib/subscription-entitlement";
@@ -39,7 +42,7 @@ function mapAuthUser(
   return {
     id: user.id,
     email: user.email ?? "—",
-    displayName: profile?.display_name ?? null,
+    displayName: profile?.display_name ? sanitizeDisplayName(profile.display_name) : null,
     locale: profile?.locale ?? "en",
     isAdmin,
     plan: pro ? "pro" : "free",

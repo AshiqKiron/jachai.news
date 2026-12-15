@@ -5,7 +5,7 @@ import {
   hasBengaliScript,
   normalizeMixedScriptHeadline,
 } from "@/lib/mixed-script-text";
-import { safeHttpUrl, safeImageSrc } from "@/lib/safe-url";
+import { safeHttpUrl, safeImageHttpUrl, safeImageSrc } from "@/lib/safe-url";
 
 /** Repair client-side story text (localStorage / demo seed) before render. */
 export function hydrateClientStory(story: Story): Story {
@@ -37,7 +37,7 @@ export function hydrateClientStory(story: Story): Story {
         ownerUrl: safeHttpUrl(article.ownerUrl) ?? undefined,
         parentUrl: safeHttpUrl(article.parentUrl) ?? undefined,
         socialPreview: social
-          ? { ...social, imageUrl: safeHttpUrl(social.imageUrl) ?? undefined }
+          ? { ...social, imageUrl: safeImageHttpUrl(social.imageUrl) ?? undefined }
           : social,
       };
     }),

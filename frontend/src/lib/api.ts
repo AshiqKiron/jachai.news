@@ -1,7 +1,7 @@
 import { resolveApiBase } from "@/lib/api-base";
 import { API_FETCH_TIMEOUT_MS, API_LISTING_TIMEOUT_MS, fetchJsonSafe } from "@/lib/api-resilience";
 import { encodeRouteSlug } from "@/lib/route-slug";
-import { safeHttpUrl } from "@/lib/safe-url";
+import { safeHttpUrl, safeImageHttpUrl } from "@/lib/safe-url";
 
 function apiBase(): string {
   return resolveApiBase();
@@ -89,10 +89,13 @@ export function sanitizeArticle(article: Article): Article {
   return {
     ...article,
     url: safeHttpUrl(article.url) ?? "",
-    image_url: optionalPublicUrl(article.image_url),
+    image_url: article.image_url == null ? article.image_url : safeImageHttpUrl(article.image_url),
     owner_url: optionalPublicUrl(article.owner_url),
     parent_url: optionalPublicUrl(article.parent_url),
-    social_preview_image_url: optionalPublicUrl(article.social_preview_image_url),
+    social_preview_image_url:
+      article.social_preview_image_url == null
+        ? article.social_preview_image_url
+        : safeImageHttpUrl(article.social_preview_image_url),
     archive_snapshot_url: optionalPublicUrl(article.archive_snapshot_url),
   };
 }

@@ -1,3 +1,5 @@
+import "server-only";
+
 import { SERVER_API_BASE } from "@/lib/api-base";
 import { parseApiErrorBody } from "@/lib/api-resilience";
 import type { IngestAccepted, IngestJobStatus, IngestResponse } from "@/lib/admin-types";

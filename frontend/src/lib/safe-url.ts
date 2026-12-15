@@ -90,6 +90,43 @@ export function safeHttpUrl(
   return parsed.href;
 }
 
+const IMAGE_EXT_ALLOW = new Set([
+  ".jpg",
+  ".jpeg",
+  ".png",
+  ".gif",
+  ".webp",
+  ".avif",
+  ".bmp",
+  ".ico",
+  ".jpe",
+  ".jfif",
+  ".pjpeg",
+  ".pjp",
+]);
+
+/** Reject remote paths that end in a non-image extension (feeds may carry document URLs). */
+export function isBlockedNonImagePath(pathname: string): boolean {
+  const segment = pathname.split("/").pop()?.toLowerCase() ?? "";
+  const dot = segment.lastIndexOf(".");
+  if (dot <= 0) return false;
+  const ext = segment.slice(dot);
+  if (ext.length > 13 || !/^\.[a-z0-9]+$/.test(ext)) return false;
+  return !IMAGE_EXT_ALLOW.has(ext);
+}
+
+/** Public http(s) image URL, or null when the path looks like a non-photo file. */
+export function safeImageHttpUrl(value: string | null | undefined): string | null {
+  const href = safeHttpUrl(value);
+  if (!href) return null;
+  try {
+    if (isBlockedNonImagePath(new URL(href).pathname)) return null;
+  } catch {
+    return null;
+  }
+  return href;
+}
+
 /** Same-origin image path or a public http(s) image URL. */
 export function safeImageSrc(value: string | null | undefined, fallback: string): string {
   const trimmed = value?.trim() ?? "";
@@ -102,7 +139,7 @@ export function safeImageSrc(value: string | null | undefined, fallback: string)
   ) {
     return trimmed;
   }
-  return safeHttpUrl(trimmed) ?? fallback;
+  return safeImageHttpUrl(trimmed) ?? fallback;
 }
 
 /** mailto links we generate for share/report. Rejects headers and nested schemes. */

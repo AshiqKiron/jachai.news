@@ -17,6 +17,7 @@ import {
   buildFileSourcePayload,
   buildRssSourcePayload,
   feedUrlDraftForSource,
+  validateFeedUploadFile,
   validateFileSourceInput,
   validateRssSourceInput,
 } from "@/lib/admin-input";
@@ -151,6 +152,13 @@ export function AdminSourcesPanel({ sources: sourcesFromOverview, onFeedsChanged
       setError("Choose a .json or .rss file to import.");
       return;
     }
+    if (addMode === "file" && createFile) {
+      const fileCheck = validateFeedUploadFile(createFile);
+      if (!fileCheck.ok) {
+        setError(fileCheck.message);
+        return;
+      }
+    }
 
     setLoading(true);
     setError(null);
@@ -181,6 +189,11 @@ export function AdminSourcesPanel({ sources: sourcesFromOverview, onFeedsChanged
   }
 
   async function handleImportForSource(source: AdminSourceStat, file: File) {
+    const fileCheck = validateFeedUploadFile(file);
+    if (!fileCheck.ok) {
+      setError(fileCheck.message);
+      return;
+    }
     setImportingId(source.source_id);
     setError(null);
     setMessage(null);

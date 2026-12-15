@@ -1,3 +1,5 @@
+import "server-only";
+
 import { PUBLIC_API_BASE, SERVER_API_BASE } from "@/lib/api-base";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 

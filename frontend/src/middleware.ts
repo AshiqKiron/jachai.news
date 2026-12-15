@@ -45,6 +45,11 @@ function needsSupabaseSessionRefresh(pathname: string, request: NextRequest): bo
   return hasSupabaseAuthCookie(request);
 }
 
+/** Backend admin/ingest must not be reachable via the public /api/v1 rewrite (keys stay server-side). */
+function isBackendPrivilegedProxyPath(pathname: string): boolean {
+  return pathname.startsWith("/api/v1/admin") || pathname.startsWith("/api/v1/ingest");
+}
+
 async function enforceAdminAccess(
   request: NextRequest,
   response: NextResponse,
@@ -77,6 +82,10 @@ export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const host = requestHost(request);
   const onAdminHost = isAdminSubdomainHost(host);
+
+  if (isBackendPrivilegedProxyPath(pathname)) {
+    return withSecurityHeaders(NextResponse.json({ error: "Not found." }, { status: 404 }));
+  }
 
   if (pathname.startsWith("/api/admin")) {
     return withSecurityHeaders(NextResponse.next({ request }));
@@ -134,5 +143,9 @@ export const config = {
     "/auth/:path*",
     "/api/auth/:path*",
     "/api/admin/:path*",
+    "/api/v1/admin",
+    "/api/v1/admin/:path*",
+    "/api/v1/ingest",
+    "/api/v1/ingest/:path*",
   ],
 };

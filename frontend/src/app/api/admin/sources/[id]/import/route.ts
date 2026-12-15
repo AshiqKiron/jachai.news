@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { importAdminSourceFile } from "@/lib/admin-api";
 import { requireAdminRouteAuthorized } from "@/lib/admin-route-auth";
+import { validateFeedUploadFile } from "@/lib/admin-input";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -23,8 +24,12 @@ export async function POST(request: Request, context: RouteContext) {
   }
 
   const file = form.get("file");
-  if (!(file instanceof File) || file.size === 0) {
+  if (!(file instanceof File)) {
     return NextResponse.json({ error: "Choose a feed file to upload." }, { status: 400 });
+  }
+  const fileCheck = validateFeedUploadFile(file);
+  if (!fileCheck.ok) {
+    return NextResponse.json({ error: fileCheck.message }, { status: 400 });
   }
 
   try {

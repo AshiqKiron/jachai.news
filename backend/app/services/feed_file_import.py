@@ -21,6 +21,22 @@ MAX_UPLOAD_BYTES = 15 * 1024 * 1024
 ALLOWED_SUFFIXES = (".json", ".xml", ".rss", ".csv")
 
 
+def _feed_upload_filename_allowed(filename: str) -> bool:
+    lowered = (filename or "").lower().strip()
+    return any(lowered.endswith(suffix) for suffix in ALLOWED_SUFFIXES)
+
+
+def _assert_feed_upload_bytes(content: bytes, filename: str) -> None:
+    if len(content) > MAX_UPLOAD_BYTES:
+        raise ValueError(f"File too large (max {MAX_UPLOAD_BYTES // (1024 * 1024)} MB).")
+    if b"\x00" in content[:8192]:
+        raise ValueError("Feed upload must be a text file (JSON or RSS/XML), not a binary image or document.")
+    if not _feed_upload_filename_allowed(filename):
+        raise ValueError(
+            "Unsupported file type. Upload .json (extension export), .rss, .xml, or .csv feed files."
+        )
+
+
 def _parse_published(value: str | None) -> datetime | None:
     if not value or not isinstance(value, str):
         return None
@@ -96,8 +112,7 @@ def _items_from_feed_xml(text: str) -> list[ParsedFeedItem]:
 
 
 def parse_uploaded_feed_file(content: bytes, filename: str) -> list[ParsedFeedItem]:
-    if len(content) > MAX_UPLOAD_BYTES:
-        raise ValueError(f"File too large (max {MAX_UPLOAD_BYTES // (1024 * 1024)} MB).")
+    _assert_feed_upload_bytes(content, filename)
 
     lowered = (filename or "").lower()
     text = content.decode("utf-8-sig", errors="replace").strip()

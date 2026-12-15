@@ -1,4 +1,4 @@
-import type { AdminOverview } from "@/lib/admin-api";
+import type { AdminOverview } from "@/lib/admin-types";
 import type { AdminSystemInfo } from "@/lib/admin-system-info";
 
 export type AdminIssueSeverity = "critical" | "warning" | "info";
