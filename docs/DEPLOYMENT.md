@@ -31,7 +31,7 @@ PR + review → CI (lint, build, tests) → staging (prod-shaped env)
 - Backend: `GET /health` (frontend proxy: `/backend-health` in `next.config.ts`).
 - Public: home (`/api/feed/top`), one story slug, `/verify`, `/verify/database`.
 - Admin: `admin.khatinews.com` — overview + API health (`AdminDashboardPanel`).
-- Ingest (optional): `POST /api/v1/ingest` with `X-Ingest-Key` when `INGEST_API_KEY` is set; confirm **202** when `REDIS_URL` + `INGEST_ASYNC_ENABLED`.
+- Ingest (optional): `POST /api/v1/ingest` with `X-Ingest-Key` when `INGEST_API_KEY` is set — expect **202** + `job_id` (Celery queue or inline background pull). On Vercel production, daily cron **`GET /api/cron/ingest`** requires server **`CRON_SECRET`** and **`INGEST_API_KEY`** (see **`docs/SUPABASE_HOSTED.md`**).
 
 ## Deploy order by change type
 
@@ -83,7 +83,7 @@ Rotate `ADMIN_API_KEY` / `INGEST_API_KEY` on **frontend and backend together**.
 
 - [ ] Migrations tested on staging (or will run cleanly on API boot)
 - [ ] Workers deployed if Celery task code changed
-- [ ] New env vars set on server (not only in `.env.example`)
+- [ ] New env vars set on server (not only in `.env.example`) — on Vercel: **`API_URL`**, **`INGEST_API_KEY`**, **`CRON_SECRET`** when ingest cron is enabled
 - [ ] Frontend server `API_URL` points at production API
 - [ ] Smoke: `/`, `/browse`, `/verify`, `/health`, admin overview
 - [ ] Sentry / ingest alerts quiet or expected
