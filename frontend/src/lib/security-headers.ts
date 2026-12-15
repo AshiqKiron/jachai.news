@@ -67,6 +67,7 @@ export function securityHeaders(): Record<string, string> {
     "X-DNS-Prefetch-Control": "off",
     "X-Permitted-Cross-Domain-Policies": "none",
     "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
+    "Cross-Origin-Resource-Policy": "same-site",
     "X-XSS-Protection": "0",
   };
 

@@ -3,15 +3,26 @@ import { NextResponse } from "next/server";
 import {
   ADMIN_COOKIE_NAME,
   adminSessionToken,
-  isAdminPasswordConfigured,
-  legacyAdminUsername,
+  canIssueLegacyAdminSession,
   verifyLegacyAdminCredentials,
 } from "@/lib/admin-auth";
+import { rateLimitAdminAuth, rejectCrossOriginMutation } from "@/lib/api-route-guard";
+import { normalizeAdminUsername, validateAdminSignInCredentials } from "@/lib/auth-input";
 
 export async function POST(request: Request) {
-  if (!isAdminPasswordConfigured()) {
+  const crossOrigin = rejectCrossOriginMutation(request);
+  if (crossOrigin) return crossOrigin;
+  const rateLimited = await rateLimitAdminAuth(request);
+  if (rateLimited) return rateLimited;
+
+  if (!canIssueLegacyAdminSession()) {
     return NextResponse.json(
-      { error: "Admin credentials are not configured on the server." },
+      {
+        error:
+          process.env.NODE_ENV === "production"
+            ? "Legacy admin sign-in requires ADMIN_PASSWORD and ADMIN_SESSION_SECRET in production."
+            : "Admin credentials are not configured on the server.",
+      },
       { status: 503 },
     );
   }
@@ -22,9 +33,10 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   }
-  const username = (body.username ?? legacyAdminUsername()).trim();
-  const password = body.password ?? "";
-  if (!verifyLegacyAdminCredentials(username, password)) {
+  const username = normalizeAdminUsername(typeof body.username === "string" ? body.username : "");
+  const password = typeof body.password === "string" ? body.password : "";
+  const validation = validateAdminSignInCredentials(username, password);
+  if (!validation.ok || !verifyLegacyAdminCredentials(username, password)) {
     return NextResponse.json({ error: "Invalid username or password." }, { status: 401 });
   }
 

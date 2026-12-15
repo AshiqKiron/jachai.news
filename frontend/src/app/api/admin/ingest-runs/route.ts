@@ -3,8 +3,8 @@ import { NextResponse } from "next/server";
 import { fetchAdminIngestRuns } from "@/lib/admin-api";
 import { requireAdminRouteAuthorized } from "@/lib/admin-route-auth";
 
-export async function GET() {
-  const unauthorized = await requireAdminRouteAuthorized();
+export async function GET(request: Request) {
+  const unauthorized = await requireAdminRouteAuthorized(request);
   if (unauthorized) return unauthorized;
 
   try {

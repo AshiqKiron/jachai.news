@@ -7,7 +7,7 @@ import { validateFeedUploadFile } from "@/lib/admin-input";
 type RouteContext = { params: Promise<{ id: string }> };
 
 export async function POST(request: Request, context: RouteContext) {
-  const unauthorized = await requireAdminRouteAuthorized();
+  const unauthorized = await requireAdminRouteAuthorized(request);
   if (unauthorized) return unauthorized;
 
   const { id } = await context.params;

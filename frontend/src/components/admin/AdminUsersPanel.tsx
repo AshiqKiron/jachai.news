@@ -9,7 +9,8 @@ import {
   postAdminRoute,
 } from "@/lib/admin-proxy-client";
 import type { AdminUserPlan, AdminUserRecord, AdminUsersListResponse } from "@/lib/admin-user-types";
-import { validateSignUpFields } from "@/lib/auth-input";
+import { MIN_PASSWORD_LENGTH, validateSignUpFields } from "@/lib/auth-input";
+import type { SubscriptionPlan } from "@/lib/database.types";
 
 function formatWhen(value: string | null): string {
   if (!value) return "—";
@@ -35,6 +36,8 @@ export function AdminUsersPanel({ supabaseConfigured }: Props) {
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [newUserPlan, setNewUserPlan] = useState<AdminUserPlan>("free");
+  const [newUserBillingPlan, setNewUserBillingPlan] = useState<SubscriptionPlan>("monthly");
+  const [grantAdmin, setGrantAdmin] = useState(false);
   const [creating, setCreating] = useState(false);
 
   const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -76,11 +79,15 @@ export function AdminUsersPanel({ supabaseConfigured }: Props) {
         password,
         displayName: displayName.trim() || undefined,
         plan: newUserPlan,
+        subscriptionPlan: newUserPlan === "pro" ? newUserBillingPlan : undefined,
+        grantAdmin,
       });
       setEmail("");
       setPassword("");
       setDisplayName("");
       setNewUserPlan("free");
+      setNewUserBillingPlan("monthly");
+      setGrantAdmin(false);
       setUsers((prev) => [created, ...prev.filter((u) => u.id !== created.id)]);
       setMessage(`Created ${created.email}.`);
     } catch (err) {
@@ -182,6 +189,10 @@ export function AdminUsersPanel({ supabaseConfigured }: Props) {
 
       <section className="rounded-xl border border-zinc-800 bg-ink-900/50 p-5">
         <h2 className="text-sm font-medium uppercase tracking-widest text-zinc-500">Add user</h2>
+        <p className="mt-2 text-sm text-zinc-400">
+          Creates a Supabase account with a confirmed email. They can sign in on the main site with the
+          password you set (min {MIN_PASSWORD_LENGTH} characters).
+        </p>
         <form onSubmit={handleCreate} className="mt-4 grid gap-4 lg:grid-cols-2">
           <label className="block text-sm text-zinc-400">
             Email
@@ -224,6 +235,29 @@ export function AdminUsersPanel({ supabaseConfigured }: Props) {
               <option value="free">Free</option>
               <option value="pro">Pro</option>
             </select>
+          </label>
+          {newUserPlan === "pro" ? (
+            <label className="block text-sm text-zinc-400">
+              Pro billing period
+              <select
+                value={newUserBillingPlan}
+                onChange={(e) => setNewUserBillingPlan(e.target.value as SubscriptionPlan)}
+                className="mt-1 w-full rounded-lg border border-zinc-700 bg-ink-950 px-3 py-2 text-zinc-100"
+              >
+                <option value="day">Day pass (24h)</option>
+                <option value="monthly">Monthly</option>
+                <option value="yearly">Yearly</option>
+              </select>
+            </label>
+          ) : null}
+          <label className="flex items-center gap-2 text-sm text-zinc-400 lg:col-span-2">
+            <input
+              type="checkbox"
+              checked={grantAdmin}
+              onChange={(e) => setGrantAdmin(e.target.checked)}
+              className="rounded border-zinc-600 bg-ink-950"
+            />
+            Grant admin dashboard access (same as registering at /admin/register)
           </label>
           <div className="lg:col-span-2">
             <button

@@ -14,6 +14,7 @@
     "stack:up": "docker compose -f docker/docker-compose.yml up --build",
     "stack:up:supabase": "docker compose -f docker/docker-compose.supabase.yml up --build",
     "stack:down": "docker compose -f docker/docker-compose.yml down",
-    "setup:supabase": "node scripts/setup-supabase-env.mjs"
+    "setup:supabase": "node scripts/setup-supabase-env.mjs",
+    "apply:supabase-sql": "node scripts/apply-supabase-sql.mjs"
   }
 }

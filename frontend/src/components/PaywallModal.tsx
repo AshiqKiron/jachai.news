@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import {
   PRO_TIER_TAGLINE,
@@ -15,6 +15,7 @@ import {
   formatPlanPrice,
   formatPlanPriceSuffix,
   getYearlyPlanSavings,
+  type SubscriptionInterval,
 } from "@/lib/subscription-plans";
 import { useProAccess } from "@/lib/use-pro-access";
 
@@ -29,6 +30,7 @@ export function PaywallModal({ open, onClose, featureId }: Props) {
   const pathname = usePathname();
   const onPlansPage = pathname === "/pro";
   const { isPro, registered, proKnown } = useProAccess();
+  const [selectedPlan, setSelectedPlan] = useState<SubscriptionInterval>("monthly");
 
   const handleEscape = useCallback(
     (event: KeyboardEvent) => {
@@ -53,6 +55,7 @@ export function PaywallModal({ open, onClose, featureId }: Props) {
   const feature = featureId ? getFeatureRow(featureId) : undefined;
   const yearlySavings = getYearlyPlanSavings();
   const monthlyPlan = SUBSCRIPTION_PLANS.find((p) => p.id === "monthly");
+  const selectedPlanMeta = SUBSCRIPTION_PLANS.find((p) => p.id === selectedPlan) ?? monthlyPlan;
 
   return (
     <div
@@ -101,15 +104,20 @@ export function PaywallModal({ open, onClose, featureId }: Props) {
         <ul className="mt-5 space-y-3">
           {SUBSCRIPTION_PLANS.map((plan) => {
             const isYearly = plan.id === "yearly";
+            const isSelected = plan.id === selectedPlan;
             return (
-              <li
-                key={plan.id}
-                className={`flex flex-col gap-2 rounded-xl border px-4 py-3 sm:flex-row sm:items-center sm:justify-between ${
-                  isYearly
-                    ? "border-accent/35 bg-accent/5"
-                    : "border-zinc-800 bg-zinc-900/50"
-                }`}
-              >
+              <li key={plan.id}>
+                <button
+                  type="button"
+                  onClick={() => setSelectedPlan(plan.id)}
+                  className={`flex w-full flex-col gap-2 rounded-xl border px-4 py-3 text-left transition sm:flex-row sm:items-center sm:justify-between ${
+                    isSelected
+                      ? "border-accent ring-1 ring-accent/40 bg-accent/10"
+                      : isYearly
+                        ? "border-accent/35 bg-accent/5 hover:border-accent/50"
+                        : "border-zinc-800 bg-zinc-900/50 hover:border-zinc-700"
+                  }`}
+                >
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-zinc-100">
                     <span>
@@ -144,6 +152,7 @@ export function PaywallModal({ open, onClose, featureId }: Props) {
                     {formatPlanPriceSuffix(plan.interval)}
                   </span>
                 </p>
+                </button>
               </li>
             );
           })}
@@ -177,19 +186,18 @@ export function PaywallModal({ open, onClose, featureId }: Props) {
             </>
           ) : (
             <>
-              <button
-                type="button"
-                disabled
-                title={`${SUBSCRIPTION_PAYMENT_PROVIDER} checkout coming soon`}
-                className="w-full cursor-not-allowed rounded-lg bg-accent px-4 py-3 text-sm font-semibold text-white opacity-60 dark:text-black"
+              <Link
+                href={`/pro/checkout?plan=${selectedPlan}`}
+                onClick={onClose}
+                className="w-full rounded-lg bg-accent px-4 py-3 text-center text-sm font-semibold text-white dark:text-black"
               >
-                {monthlyPlan
-                  ? `Get Pro — ${formatPlanPrice(monthlyPlan.amountBdt)}/mo`
-                  : "Get khatinews Pro"}
-              </button>
+                {selectedPlanMeta
+                  ? `Continue to checkout — ${formatPlanPrice(selectedPlanMeta.amountBdt)}${formatPlanPriceSuffix(selectedPlanMeta.interval)}`
+                  : "Continue to checkout"}
+              </Link>
               <p className="text-center text-xs leading-relaxed text-zinc-500">
-                Secure checkout with {SUBSCRIPTION_PAYMENT_PROVIDER} opens soon. Cancel anytime — news
-                stays free for everyone.
+                Add a promo code on checkout. {SUBSCRIPTION_PAYMENT_PROVIDER} confirms payment
+                before Pro unlocks. Cancel anytime — news stays free for everyone.
               </p>
             </>
           )}

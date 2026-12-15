@@ -1,4 +1,4 @@
-from app.services.ai_input_sanitizer import InputValidationError
+from app.services.ai_input_sanitizer import InputValidationError, sanitize_fetched_source_text
 from app.services.outbound_http import PublicFetchError, fetch_public_url
 
 _MAX_FETCH_BYTES = 64_000
@@ -17,4 +17,7 @@ async def fetch_claim_source_text(url: str) -> str:
         raise InputValidationError(str(exc)) from exc
     if result.status_code >= 400:
         raise InputValidationError("URL could not be read.")
-    return result.text
+    plain = sanitize_fetched_source_text(result.text)
+    if len(plain.strip()) < 12:
+        raise InputValidationError("URL did not yield enough readable text.")
+    return plain

@@ -42,6 +42,8 @@ class ParsedFeedItem:
     section: str | None = None
     tags: tuple[str, ...] = ()
     body_text: str | None = None
+    publisher_site_url: str | None = None
+    publisher_name: str | None = None
 
 
 def _normalize_image_url(url: str | None) -> str | None:
@@ -72,7 +74,38 @@ def _media_dict_url(item: Any) -> str | None:
     return _normalize_image_url(str(raw)) if raw else None
 
 
-def extract_entry_image_url(entry: Any, excerpt: str | None) -> str | None:
+def _entry_publisher_source(entry: Any) -> tuple[str | None, str | None]:
+    source = getattr(entry, "source", None)
+    if source is None:
+        return None, None
+    href = getattr(source, "href", None)
+    name = getattr(source, "title", None) or getattr(source, "label", None)
+    site = str(href).strip() if isinstance(href, str) and href.strip() else None
+    label = str(name).strip() if isinstance(name, str) and name.strip() else None
+    if site:
+        try:
+            site = validate_http_url(site)
+        except InputValidationError:
+            site = None
+    return site, label
+
+
+def _entry_rss_html_snippets(entry: Any) -> list[str]:
+    """Raw HTML blocks from the feed entry (before excerpt plain-text stripping)."""
+    snippets: list[str] = []
+    summary = getattr(entry, "summary", None) or getattr(entry, "description", None)
+    if isinstance(summary, str) and summary.strip():
+        snippets.append(summary)
+    for block in getattr(entry, "content", None) or []:
+        if not isinstance(block, dict):
+            continue
+        value = block.get("value")
+        if isinstance(value, str) and value.strip():
+            snippets.append(value)
+    return snippets
+
+
+def extract_entry_image_url(entry: Any) -> str | None:
     media_content = getattr(entry, "media_content", None) or []
     for item in media_content:
         if not isinstance(item, dict):
@@ -108,7 +141,11 @@ def extract_entry_image_url(entry: Any, excerpt: str | None) -> str | None:
         if href and enc_type.startswith("image"):
             return _normalize_image_url(str(href))
 
-    return _image_from_html(excerpt)
+    for html in _entry_rss_html_snippets(entry):
+        found = _image_from_html(html)
+        if found:
+            return found
+    return None
 
 
 def _entry_author(entry: Any) -> str | None:
@@ -222,19 +259,23 @@ def _parse_feed_body(body: str) -> list[ParsedFeedItem]:
                 published_at = None
 
         excerpt = getattr(entry, "summary", None) or getattr(entry, "description", None)
-        excerpt_text = _plain_feed_text(excerpt if isinstance(excerpt, str) else None)
+        excerpt_raw = excerpt if isinstance(excerpt, str) else None
+        excerpt_text = _plain_feed_text(excerpt_raw)
+        publisher_site_url, publisher_name = _entry_publisher_source(entry)
         items.append(
             ParsedFeedItem(
                 title=title,
                 url=safe_link,
                 excerpt=excerpt_text,
-                image_url=extract_entry_image_url(entry, excerpt_text),
+                image_url=extract_entry_image_url(entry),
                 published_at=published_at,
                 rss_guid=_entry_guid(entry),
                 author=_entry_author(entry),
                 section=_entry_section(entry),
                 tags=_entry_tags(entry),
                 body_text=_entry_body_text(entry, excerpt_text),
+                publisher_site_url=publisher_site_url,
+                publisher_name=publisher_name,
             )
         )
     return items

@@ -3,6 +3,7 @@ import pytest
 from app.services.ai_input_sanitizer import (
     InputValidationError,
     sanitize_plain_text,
+    sanitize_short_label,
     sanitize_verification_search_query,
     validate_http_url,
     validate_image_http_url,
@@ -22,6 +23,12 @@ def test_verification_search_query_rejects_sql_metacharacters() -> None:
 def test_strip_html_drops_script_and_event_handlers() -> None:
     text = strip_html_to_text("<script>alert(1)</script><img src=x onerror=alert(1)>Headline")
     assert text == "Headline"
+
+
+def test_sanitize_short_label_strips_html() -> None:
+    with pytest.raises(InputValidationError):
+        sanitize_short_label("<script>x</script>")
+    assert sanitize_short_label("  The Daily Star  ") == "The Daily Star"
 
 
 def test_sanitize_plain_text_strips_tags() -> None:

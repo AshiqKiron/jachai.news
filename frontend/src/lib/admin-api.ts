@@ -3,7 +3,11 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 
 import { SERVER_API_BASE, serverApiOrigin } from "@/lib/api-base";
-import { API_WRITE_TIMEOUT_MS, fetchJsonSafe } from "@/lib/api-resilience";
+import {
+  API_FETCH_TIMEOUT_MS,
+  API_WRITE_TIMEOUT_MS,
+  fetchJsonSafe,
+} from "@/lib/api-resilience";
 import {
   fetchAdminIngestJobStatus,
   startAdminIngest,
@@ -21,7 +25,8 @@ export { fetchAdminIngestJobStatus, startAdminIngest, type StartAdminIngestResul
 
 const API_BASE = SERVER_API_BASE;
 const ADMIN_OVERVIEW_REVALIDATE_SEC = 15;
-const ADMIN_HEALTH_TIMEOUT_MS = 500;
+/** Match public listing timeouts — 500ms falsely flagged a slow-but-healthy API. */
+const ADMIN_HEALTH_TIMEOUT_MS = API_FETCH_TIMEOUT_MS;
 /** Overview embeds every source row — allow slower DB reads than public listings. */
 const ADMIN_OVERVIEW_TIMEOUT_MS = 20_000;
 export const ADMIN_SOURCES_LIST_TIMEOUT_MS = 20_000;
@@ -218,23 +223,22 @@ export async function triggerAdminSourceIngest(sourceId: number): Promise<Ingest
   return result.data;
 }
 
-async function fetchApiHealthUncached(): Promise<boolean> {
-  const base = serverApiOrigin();
-  try {
-    const response = await fetch(`${base}/health`, {
-      next: { revalidate: ADMIN_OVERVIEW_REVALIDATE_SEC },
-      signal: AbortSignal.timeout(ADMIN_HEALTH_TIMEOUT_MS),
-    });
-    return response.ok;
-  } catch {
-    return false;
-  }
+async function probeApiHealth(origin: string): Promise<boolean> {
+  const result = await fetchJsonSafe<{ status?: string }>(`${origin}/health`, {
+    cache: "no-store",
+    timeoutMs: ADMIN_HEALTH_TIMEOUT_MS,
+  });
+  return result.ok;
 }
 
-const getApiHealthCached = unstable_cache(fetchApiHealthUncached, ["api-health"], {
+const getApiHealthCached = unstable_cache(probeApiHealth, ["api-health"], {
   revalidate: ADMIN_OVERVIEW_REVALIDATE_SEC,
 });
 
 export async function fetchApiHealth(): Promise<boolean> {
-  return getApiHealthCached();
+  const origin = serverApiOrigin();
+  if (process.env.NODE_ENV === "development") {
+    return probeApiHealth(origin);
+  }
+  return getApiHealthCached(origin);
 }

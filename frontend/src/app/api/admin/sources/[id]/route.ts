@@ -12,7 +12,7 @@ function parseSourceId(id: string): number | null {
 }
 
 export async function PATCH(request: Request, context: RouteContext) {
-  const unauthorized = await requireAdminRouteAuthorized();
+  const unauthorized = await requireAdminRouteAuthorized(request);
   if (unauthorized) return unauthorized;
 
   const { id } = await context.params;
@@ -50,8 +50,8 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
 }
 
-export async function DELETE(_request: Request, context: RouteContext) {
-  const unauthorized = await requireAdminRouteAuthorized();
+export async function DELETE(request: Request, context: RouteContext) {
+  const unauthorized = await requireAdminRouteAuthorized(request);
   if (unauthorized) return unauthorized;
 
   const { id } = await context.params;

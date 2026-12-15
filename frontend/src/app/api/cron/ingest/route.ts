@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { timingSafeEqualString } from "@/lib/admin-auth";
 import { startAdminIngest } from "@/lib/admin-ingest-server";
 
 export const dynamic = "force-dynamic";
@@ -8,8 +9,9 @@ export const maxDuration = 300;
 function cronAuthorized(request: Request): boolean {
   const secret = process.env.CRON_SECRET?.trim();
   if (!secret) return false;
-  const auth = request.headers.get("authorization");
-  return auth === `Bearer ${secret}`;
+  const auth = request.headers.get("authorization") ?? "";
+  const expected = `Bearer ${secret}`;
+  return timingSafeEqualString(auth, expected);
 }
 
 /** Vercel Cron (daily) — triggers RSS ingest against Supabase via the backend API. */

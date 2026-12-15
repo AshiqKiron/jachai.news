@@ -1,5 +1,11 @@
 /** Client-side validation for Supabase auth and admin account forms. */
 
+import {
+  containsHtmlOrControlChars,
+  normalizePlainField,
+  stripInvisibleAndControls,
+} from "@/lib/text-input";
+
 export { safeAuthRedirectPath } from "@/lib/safe-url";
 
 export const MIN_PASSWORD_LENGTH = 6;
@@ -12,6 +18,11 @@ export const MAX_REGISTRATION_CODE_LENGTH = 128;
 export type AuthInputValidation = { ok: true } | { ok: false; message: string };
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Strip markup/control characters from stored names before rendering (legacy rows). */
+export function sanitizeDisplayName(value: string): string {
+  return normalizePlainField(value);
+}
 
 export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
@@ -42,6 +53,9 @@ export function validateDisplayName(displayName: string): AuthInputValidation {
   if (trimmed.length > MAX_DISPLAY_NAME_LENGTH) {
     return { ok: false, message: `Display name must be under ${MAX_DISPLAY_NAME_LENGTH} characters.` };
   }
+  if (containsHtmlOrControlChars(trimmed)) {
+    return { ok: false, message: "Display name cannot include HTML or control characters." };
+  }
   return { ok: true };
 }
 
@@ -69,7 +83,7 @@ export function validateAdminRegistration(
   displayName: string,
   registrationCode: string,
 ): AuthInputValidation {
-  const code = registrationCode.trim();
+  const code = normalizeRegistrationCode(registrationCode);
   if (!code) return { ok: false, message: "Registration code is required." };
   if (code.length < MIN_REGISTRATION_CODE_LENGTH) {
     return { ok: false, message: "Registration code looks too short." };
@@ -84,10 +98,27 @@ export function validateOpsPassword(password: string): AuthInputValidation {
   return validatePassword(password, "Ops password");
 }
 
+export function normalizeAdminUsername(username: string): string {
+  return stripInvisibleAndControls(username).trim();
+}
+
 export function validateAdminSignInCredentials(username: string, password: string): AuthInputValidation {
-  const user = username.trim();
+  const user = normalizeAdminUsername(username);
   if (!user) return { ok: false, message: "Username is required." };
   if (user.length > 64) return { ok: false, message: "Username is too long." };
+  if (containsHtmlOrControlChars(user)) {
+    return { ok: false, message: "Username cannot include HTML or control characters." };
+  }
   return validatePassword(password, "Password");
+}
+
+/** Normalized display name safe to persist after validation passes. */
+export function normalizedDisplayName(displayName: string): string {
+  return normalizePlainField(displayName);
+}
+
+/** Registration code: trim and strip invisible characters only (codes may be symbolic). */
+export function normalizeRegistrationCode(code: string): string {
+  return stripInvisibleAndControls(code).trim();
 }
 

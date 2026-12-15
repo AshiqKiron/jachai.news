@@ -153,33 +153,38 @@ export function safeMailtoUrl(value: string | null | undefined): string | null {
   return trimmed;
 }
 
+function pathHasUnsafeSegment(pathname: string): boolean {
+  const segments = pathname.split("/");
+  return segments.some((segment) => segment === ".." || segment === ".");
+}
+
 function decodedAppPathIsSafe(decoded: string): boolean {
   if (!decoded.startsWith("/") || decoded.startsWith("//") || decoded.startsWith("/\\")) return false;
   if (CONTROL_CHARS.test(decoded) || decoded.includes("\\")) return false;
   const path = decoded.split(/[?#]/)[0] ?? "";
   if (path.includes(":") || path.includes("@") || path.includes("//")) return false;
+  if (pathHasUnsafeSegment(path)) return false;
   return true;
+}
+
+function fullyDecodedAppPath(value: string): string | null {
+  let current = value.trim();
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    if (!decodedAppPathIsSafe(current)) return null;
+    try {
+      const decoded = decodeURIComponent(current);
+      if (decoded === current) return current;
+      current = decoded;
+    } catch {
+      return null;
+    }
+  }
+  return decodedAppPathIsSafe(current) ? current : null;
 }
 
 /** Same-site path for ?next= after sign-in. Rejects protocol-relative and encoded bypasses. */
 export function safeAuthRedirectPath(next: string | null | undefined, fallback = "/"): string {
   if (!next) return fallback;
-  const trimmed = next.trim();
-  if (!decodedAppPathIsSafe(trimmed)) return fallback;
-  let decoded = trimmed;
-  try {
-    decoded = decodeURIComponent(trimmed);
-  } catch {
-    return fallback;
-  }
-  if (!decodedAppPathIsSafe(decoded)) return fallback;
-  if (decoded !== trimmed) {
-    try {
-      const twice = decodeURIComponent(decoded);
-      if (!decodedAppPathIsSafe(twice)) return fallback;
-    } catch {
-      return fallback;
-    }
-  }
-  return trimmed;
+  const safe = fullyDecodedAppPath(next);
+  return safe ?? fallback;
 }

@@ -88,7 +88,12 @@ export async function middleware(request: NextRequest) {
   }
 
   if (pathname.startsWith("/api/admin")) {
-    return withSecurityHeaders(NextResponse.next({ request }));
+    let response = NextResponse.next({ request });
+    if (hasSupabaseAuthCookie(request)) {
+      const refreshed = await updateSupabaseSession(request, response);
+      response = refreshed.response;
+    }
+    return withSecurityHeaders(response);
   }
 
   const redirectUrl = !onAdminHost ? adminSubdomainPublicUrl(pathname) : null;

@@ -7,6 +7,18 @@ def test_strip_html_decodes_double_escaped_bangla_quotes() -> None:
     assert text == "বলেন, ‘রুনু’।"
 
 
+def test_parse_feed_extracts_image_from_description_html() -> None:
+    xml = """<?xml version="1.0" encoding="UTF-8"?>
+    <rss version="2.0"><channel><item>
+      <title>Photo story</title>
+      <link>https://www.thedailystar.net/news/photo-story</link>
+      <description><![CDATA[<p>Lead</p><img src="https://cdn.example.com/2024/lead-photo.jpg" alt="" />]]></description>
+    </item></channel></rss>"""
+    items = _parse_feed_body(xml)
+    assert len(items) == 1
+    assert items[0].image_url == "https://cdn.example.com/2024/lead-photo.jpg"
+
+
 def test_parse_feed_keeps_bangla_headline_unicode() -> None:
     xml = """<?xml version="1.0" encoding="UTF-8"?>
     <rss version="2.0"><channel><item>

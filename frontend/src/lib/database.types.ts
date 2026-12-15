@@ -216,6 +216,73 @@ export type Database = {
         };
         Relationships: [];
       };
+      promo_codes: {
+        Row: {
+          id: string;
+          code: string;
+          label: string;
+          percent_off: number;
+          max_redemptions: number | null;
+          redemption_count: number;
+          allowed_plans: SubscriptionPlan[] | null;
+          valid_from: string | null;
+          valid_until: string | null;
+          is_active: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          code: string;
+          label?: string;
+          percent_off: number;
+          max_redemptions?: number | null;
+          redemption_count?: number;
+          allowed_plans?: SubscriptionPlan[] | null;
+          valid_from?: string | null;
+          valid_until?: string | null;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          code?: string;
+          label?: string;
+          percent_off?: number;
+          max_redemptions?: number | null;
+          redemption_count?: number;
+          allowed_plans?: SubscriptionPlan[] | null;
+          valid_from?: string | null;
+          valid_until?: string | null;
+          is_active?: boolean;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      promo_code_redemptions: {
+        Row: {
+          id: string;
+          promo_code_id: string;
+          user_id: string;
+          checkout_reference: string | null;
+          payment_transaction_id: string | null;
+          redeemed_at: string;
+        };
+        Insert: {
+          id?: string;
+          promo_code_id: string;
+          user_id: string;
+          checkout_reference?: string | null;
+          payment_transaction_id?: string | null;
+          redeemed_at?: string;
+        };
+        Update: {
+          checkout_reference?: string | null;
+          payment_transaction_id?: string | null;
+          redeemed_at?: string;
+        };
+        Relationships: [];
+      };
       payment_transactions: {
         Row: {
           id: string;
@@ -223,6 +290,7 @@ export type Database = {
           subscription_id: string | null;
           provider: string;
           provider_trx_id: string | null;
+          checkout_reference: string | null;
           amount_bdt: number;
           currency: string;
           status: "pending" | "completed" | "failed" | "refunded";
@@ -235,6 +303,7 @@ export type Database = {
           subscription_id?: string | null;
           provider?: string;
           provider_trx_id?: string | null;
+          checkout_reference?: string | null;
           amount_bdt: number;
           currency?: string;
           status: "pending" | "completed" | "failed" | "refunded";
@@ -244,6 +313,8 @@ export type Database = {
         Update: {
           subscription_id?: string | null;
           provider_trx_id?: string | null;
+          checkout_reference?: string | null;
+          amount_bdt?: number;
           status?: "pending" | "completed" | "failed" | "refunded";
           metadata?: Json;
         };

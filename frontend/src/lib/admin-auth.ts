@@ -1,3 +1,5 @@
+import { stripInvisibleAndControls } from "@/lib/text-input";
+
 export const ADMIN_COOKIE_NAME = "shorup_admin";
 
 type AdminAuthUser = {
@@ -47,7 +49,7 @@ function devLegacyDefaultsAllowed(): boolean {
   return process.env.NODE_ENV !== "production";
 }
 
-function timingSafeEqualString(leftValue: string, rightValue: string): boolean {
+export function timingSafeEqualString(leftValue: string, rightValue: string): boolean {
   const encoder = new TextEncoder();
   const left = encoder.encode(leftValue);
   const right = encoder.encode(rightValue);
@@ -62,7 +64,10 @@ function timingSafeEqualString(leftValue: string, rightValue: string): boolean {
 export function legacyAdminUsername(): string {
   const fromEnv = process.env.ADMIN_USERNAME?.trim();
   if (fromEnv) return fromEnv;
-  return devLegacyDefaultsAllowed() ? DEFAULT_LEGACY_ADMIN_USERNAME : "";
+  if (devLegacyDefaultsAllowed()) return DEFAULT_LEGACY_ADMIN_USERNAME;
+  // Production: ops often set ADMIN_PASSWORD only; keep the documented default username.
+  if (process.env.ADMIN_PASSWORD?.trim()) return DEFAULT_LEGACY_ADMIN_USERNAME;
+  return "";
 }
 
 export function legacyAdminPassword(): string {
@@ -75,10 +80,24 @@ export function isAdminPasswordConfigured(): boolean {
   return legacyAdminPassword().length > 0;
 }
 
+/** Legacy cookie sessions require a dedicated signing secret in production. */
+export function canIssueLegacyAdminSession(): boolean {
+  if (!isAdminPasswordConfigured()) return false;
+  if (process.env.NODE_ENV === "production") {
+    return Boolean(process.env.ADMIN_SESSION_SECRET?.trim());
+  }
+  return true;
+}
+
+function normalizeLegacyAdminUsername(username: string): string {
+  return stripInvisibleAndControls(username).trim();
+}
+
 export function verifyLegacyAdminCredentials(username: string, password: string): boolean {
   const expectedPassword = legacyAdminPassword();
   if (!expectedPassword) return false;
-  const userOk = timingSafeEqualString(username, legacyAdminUsername());
+  const normalizedUser = normalizeLegacyAdminUsername(username);
+  const userOk = timingSafeEqualString(normalizedUser, legacyAdminUsername());
   const passOk = timingSafeEqualString(password, expectedPassword);
   return userOk && passOk;
 }
@@ -91,11 +110,12 @@ export async function adminSessionToken(): Promise<string> {
   }
 
   const password = legacyAdminPassword();
-  if (!password) {
+  if (!password || !canIssueLegacyAdminSession()) {
     cachedAdminSessionToken = "";
     return cachedAdminSessionToken;
   }
-  const secret = process.env.ADMIN_SESSION_SECRET?.trim() || password;
+  const configuredSecret = process.env.ADMIN_SESSION_SECRET?.trim();
+  const secret = configuredSecret || password;
   const encoder = new TextEncoder();
   const key = await crypto.subtle.importKey(
     "raw",
@@ -110,7 +130,7 @@ export async function adminSessionToken(): Promise<string> {
 }
 
 export async function verifyAdminSession(cookieValue: string | undefined): Promise<boolean> {
-  if (!isAdminPasswordConfigured()) {
+  if (!canIssueLegacyAdminSession()) {
     return false;
   }
   const expected = await adminSessionToken();

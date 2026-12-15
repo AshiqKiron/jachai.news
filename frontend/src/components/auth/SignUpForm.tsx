@@ -5,7 +5,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useState } from "react";
 
 import { formatAuthError } from "@/lib/auth-errors";
-import { normalizeEmail, safeAuthRedirectPath, validateSignUpFields } from "@/lib/auth-input";
+import {
+  normalizeEmail,
+  normalizedDisplayName,
+  safeAuthRedirectPath,
+  validateSignUpFields,
+} from "@/lib/auth-input";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 
 import { authFormClassName, authInputClassName, authSubmitClassName } from "./auth-form-styles";
@@ -43,7 +48,7 @@ export function SignUpForm() {
         email: normalizeEmail(email),
         password,
         options: {
-          data: { display_name: displayName.trim() || undefined },
+          data: { display_name: normalizedDisplayName(displayName) || undefined },
           emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
         },
       });

@@ -2,13 +2,24 @@ from fastapi import BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.schemas.verify import VerifyResponse
-from app.services.ai_guardrails import assess_user_content
+from app.services.ai_guardrails import GuardrailResult, assess_user_content
 from app.services.ai_input_sanitizer import InputValidationError, sanitize_plain_text, validate_http_url
 from app.services.semantic_cache import find_semantic_cache_hit
 from app.services.verification_jobs import create_job, enqueue_verification_task, get_job
 from app.services.verification_job_store import persist_verification_job
 from app.services.verification_pipeline import persist_cache_hit_row
 from app.services.verification_runner import execute_verification_job
+
+
+def prepare_verification_claim_text(
+    raw_text: str,
+    *,
+    min_chars: int = 12,
+) -> tuple[str, bool, GuardrailResult]:
+    """Normalize claim text and run guardrails before cache lookup or queueing."""
+    sanitized = sanitize_plain_text(raw_text, min_chars=min_chars)
+    guard = assess_user_content(sanitized.text)
+    return sanitized.text.strip(), sanitized.truncated, guard
 
 
 async def submit_verify_request(
@@ -30,11 +41,12 @@ async def submit_verify_request(
     if raw_text:
         try:
             min_chars = 1 if source_url else 12
-            sanitized = sanitize_plain_text(raw_text, min_chars=min_chars)
+            normalized_text, truncated, guard = prepare_verification_claim_text(
+                raw_text,
+                min_chars=min_chars,
+            )
         except InputValidationError as exc:
             raise exc
-        truncated = sanitized.truncated
-        guard = assess_user_content(sanitized.text)
         if not guard.allowed:
             return VerifyResponse(
                 accepted=False,
@@ -42,7 +54,6 @@ async def submit_verify_request(
                 truncated=truncated,
                 blocked_reasons=list(guard.reasons),
             )
-        normalized_text = sanitized.text.strip()
     else:
         normalized_text = ""
 

@@ -22,18 +22,25 @@ async def _persist_job_snapshot(session: AsyncSession, job_id: str) -> None:
         await persist_verification_job(session, payload)
 
 
-async def resolve_submission_claim_text(claim_text: str, source_url: str | None) -> tuple[str, bool]:
-    parts: list[str] = []
+async def resolve_submission_claim_text(
+    claim_text: str,
+    source_url: str | None,
+) -> tuple[str, str, str | None, bool]:
+    """Return normalized combined text, claim-only text, optional fetched excerpt, truncated flag."""
     truncated = False
+    claim_only = ""
+    fetched_only: str | None = None
     if claim_text.strip():
         sanitized = sanitize_plain_text(claim_text)
         truncated = sanitized.truncated
-        parts.append(sanitized.text.strip())
+        claim_only = sanitized.text.strip()
     if source_url:
-        parts.append(await fetch_claim_source_text(source_url))
+        fetched_only = await fetch_claim_source_text(source_url)
+    parts = [part for part in (claim_only, fetched_only) if part]
     if not parts:
         raise InputValidationError("Provide text or url.")
-    return "\n\n".join(parts).strip(), truncated
+    combined = "\n\n".join(parts).strip()
+    return combined, claim_only, fetched_only, truncated
 
 
 async def run_verification_pipeline(
@@ -48,8 +55,8 @@ async def run_verification_pipeline(
         update_job(job_id, status="processing", progress=10, message="Preparing claim")
     await _persist_job_snapshot(session, job_id)
 
-    full_text, _ = await resolve_submission_claim_text(claim_text, source_url)
-    sanitized = sanitize_plain_text(full_text)
+    full_text, claim_only, fetched_only, _ = await resolve_submission_claim_text(claim_text, source_url)
+    sanitized = sanitize_plain_text(full_text, min_chars=1)
     guard = assess_user_content(sanitized.text)
     if not guard.allowed:
         update_job(
@@ -98,7 +105,9 @@ async def run_verification_pipeline(
 
     update_job(job_id, progress=40, message="Running AI analysis")
     await _persist_job_snapshot(session, job_id)
-    result = await ai_client.verify_claim(normalized)
+    llm_claim = claim_only or normalized
+    llm_fetched = fetched_only if claim_only else None
+    result = await ai_client.verify_claim(llm_claim, fetched_source=llm_fetched)
 
     update_job(job_id, progress=75, message="Indexing for search")
     await _persist_job_snapshot(session, job_id)

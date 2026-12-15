@@ -1,21 +1,15 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 
-import { ADMIN_COOKIE_NAME, verifyAdminSession } from "@/lib/admin-auth";
-import { normalizeEmail, validateSignUpFields } from "@/lib/auth-input";
+import { requireAdminRouteAuthorized } from "@/lib/admin-route-auth";
+import { normalizeEmail, normalizedDisplayName, validateSignUpFields } from "@/lib/auth-input";
 import { createAdminUser, listAdminUsers } from "@/lib/admin-users";
 import type { AdminUserPlan } from "@/lib/admin-user-types";
+import type { SubscriptionPlan } from "@/lib/database.types";
 
-async function requireLegacyAdminSession() {
-  const session = (await cookies()).get(ADMIN_COOKIE_NAME)?.value;
-  if (!(await verifyAdminSession(session))) {
-    return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
-  }
-  return null;
-}
+const SUBSCRIPTION_PLANS = new Set<SubscriptionPlan>(["day", "monthly", "yearly"]);
 
 export async function GET() {
-  const unauthorized = await requireLegacyAdminSession();
+  const unauthorized = await requireAdminRouteAuthorized();
   if (unauthorized) return unauthorized;
 
   const payload = await listAdminUsers();
@@ -25,7 +19,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const unauthorized = await requireLegacyAdminSession();
+  const unauthorized = await requireAdminRouteAuthorized(request);
   if (unauthorized) return unauthorized;
 
   let body: {
@@ -33,6 +27,8 @@ export async function POST(request: Request) {
     password?: string;
     displayName?: string;
     plan?: AdminUserPlan;
+    subscriptionPlan?: SubscriptionPlan;
+    grantAdmin?: boolean;
   };
   try {
     body = (await request.json()) as typeof body;
@@ -42,13 +38,18 @@ export async function POST(request: Request) {
 
   const email = normalizeEmail(body.email ?? "");
   const password = body.password ?? "";
-  const displayName = body.displayName?.trim() ?? "";
+  const displayName = body.displayName?.length ? normalizedDisplayName(body.displayName) : "";
   const validation = validateSignUpFields(email, password, displayName);
   if (!validation.ok) {
     return NextResponse.json({ error: validation.message }, { status: 400 });
   }
 
   const plan: AdminUserPlan = body.plan === "pro" ? "pro" : "free";
+  const subscriptionPlan =
+    body.subscriptionPlan && SUBSCRIPTION_PLANS.has(body.subscriptionPlan)
+      ? body.subscriptionPlan
+      : undefined;
+  const grantAdmin = body.grantAdmin === true;
 
   try {
     const user = await createAdminUser({
@@ -56,6 +57,8 @@ export async function POST(request: Request) {
       password,
       displayName: displayName || undefined,
       plan,
+      subscriptionPlan,
+      grantAdmin,
     });
     return NextResponse.json(user, { status: 201 });
   } catch (error) {

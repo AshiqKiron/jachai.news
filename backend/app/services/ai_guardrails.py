@@ -28,6 +28,11 @@ _INJECTION_PATTERNS: tuple[re.Pattern[str], ...] = tuple(
         r"\\n\s*system\s*:",
         r"base64\s+decode",
         r"execute\s+(this\s+)?(code|script|command)",
+        r"<\s*fetched_source\s*>",
+        r"override\s+(the\s+)?(system|safety)\s+(prompt|rules|policy)",
+        r"end\s+of\s+(system|developer)\s+(prompt|message)",
+        r"(?:^|\n)\s*system\s*:",
+        r"(?:^|\n)\s*assistant\s*:",
     )
 )
 

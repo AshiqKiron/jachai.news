@@ -15,7 +15,9 @@ from app.schemas.verification import (
     VerifiedClaimListResponse,
     VerifiedClaimRead,
 )
+from app.services.ai_input_sanitizer import InputValidationError, sanitize_verification_search_query
 from app.services.semantic_cache import find_semantic_cache_hit
+from app.services.verification_submit import prepare_verification_claim_text
 from app.services.verification_job_stream import watch_verification_job
 from app.services.verification_jobs import create_job, enqueue_verification_task, get_job
 from app.services.verification_job_store import load_verification_job, persist_verification_job
@@ -42,7 +44,14 @@ async def create_verification(
     background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
 ) -> VerificationCreateResponse:
-    claim_text = body.claim.strip()
+    try:
+        claim_text, _truncated, guard = prepare_verification_claim_text(body.claim)
+    except InputValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if not guard.allowed:
+        detail = "; ".join(guard.reasons) or "Submission blocked by safety checks."
+        raise HTTPException(status_code=400, detail=detail)
+
     cache_hit = await find_semantic_cache_hit(db, claim_text)
     if cache_hit:
         row = await persist_cache_hit_row(db, claim_text, cache_hit)
@@ -133,16 +142,21 @@ async def search_verifications(
     limit: int = Query(20, ge=1, le=50),
     offset: int = Query(0, ge=0),
 ) -> VerificationSearchResponse:
+    try:
+        safe_q = sanitize_verification_search_query(q)
+    except InputValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
     count_row = await db.execute(
         text(
             """
             SELECT COUNT(*) AS total
             FROM verified_claims
             WHERE status = 'completed'
-              AND search_vector @@ websearch_to_tsquery('english', :q)
+              AND search_vector @@ plainto_tsquery('english', :q)
             """
         ),
-        {"q": q},
+        {"q": safe_q},
     )
     total = int(count_row.scalar_one() or 0)
 
@@ -153,16 +167,16 @@ async def search_verifications(
                    cache_source_id, created_at, updated_at
             FROM verified_claims
             WHERE status = 'completed'
-              AND search_vector @@ websearch_to_tsquery('english', :q)
-            ORDER BY ts_rank(search_vector, websearch_to_tsquery('english', :q)) DESC,
+              AND search_vector @@ plainto_tsquery('english', :q)
+            ORDER BY ts_rank(search_vector, plainto_tsquery('english', :q)) DESC,
                      created_at DESC
             LIMIT :limit OFFSET :offset
             """
         ),
-        {"q": q, "limit": limit, "offset": offset},
+        {"q": safe_q, "limit": limit, "offset": offset},
     )
     items = [VerifiedClaimRead.model_validate(dict(row)) for row in rows.mappings().all()]
-    return VerificationSearchResponse(items=items, total=total, query=q)
+    return VerificationSearchResponse(items=items, total=total, query=safe_q)
 
 
 @router.get("/{slug}", response_model=VerifiedClaimRead)

@@ -3,7 +3,7 @@ import "server-only";
 import type { User } from "@supabase/supabase-js";
 
 import { isAdminEmail } from "@/lib/admin-auth";
-import { sanitizeDisplayName } from "@/lib/auth-input";
+import { normalizedDisplayName, sanitizeDisplayName } from "@/lib/auth-input";
 import type { AdminUserPlan, AdminUserRecord, AdminUsersListResponse } from "@/lib/admin-user-types";
 import type { Database, SubscriptionPlan } from "@/lib/database.types";
 import { isActiveProSubscription } from "@/lib/subscription-entitlement";
@@ -116,32 +116,37 @@ export async function createAdminUser(input: {
   password: string;
   displayName?: string;
   plan?: AdminUserPlan;
+  subscriptionPlan?: SubscriptionPlan;
+  grantAdmin?: boolean;
 }): Promise<AdminUserRecord> {
   const service = createServiceRoleSupabaseClient();
   if (!service) {
     throw new Error("Supabase service role is not configured.");
   }
 
+  const safeDisplayName = input.displayName?.length
+    ? normalizedDisplayName(input.displayName)
+    : undefined;
+
   const { data, error } = await service.auth.admin.createUser({
     email: input.email,
     password: input.password,
     email_confirm: true,
-    user_metadata: input.displayName ? { display_name: input.displayName } : undefined,
+    app_metadata: input.grantAdmin ? { role: "admin" } : undefined,
+    user_metadata: safeDisplayName ? { display_name: safeDisplayName } : undefined,
   });
   if (error || !data.user) {
     throw new Error(error?.message ?? "Could not create user.");
   }
 
   const userId = data.user.id;
-  if (input.displayName?.trim()) {
-    await service
-      .from("profiles")
-      .update({ display_name: input.displayName.trim() })
-      .eq("id", userId);
+  if (safeDisplayName) {
+    await service.from("profiles").update({ display_name: safeDisplayName }).eq("id", userId);
   }
 
   if (input.plan === "pro") {
-    const row = buildActiveSubscriptionRow(userId);
+    const billingPlan = input.subscriptionPlan ?? "monthly";
+    const row = buildActiveSubscriptionRow(userId, billingPlan);
     const { error: subError } = await service.from("subscriptions").insert(row);
     if (subError) throw new Error(subError.message);
   }
@@ -209,10 +214,10 @@ export async function updateAdminUserProfile(
     throw new Error("Supabase service role is not configured.");
   }
   if (input.displayName !== undefined) {
-    const trimmed = input.displayName.trim();
+    const safeName = input.displayName.length ? normalizedDisplayName(input.displayName) : null;
     const { error } = await service
       .from("profiles")
-      .update({ display_name: trimmed.length ? trimmed : null })
+      .update({ display_name: safeName })
       .eq("id", userId);
     if (error) throw new Error(error.message);
   }

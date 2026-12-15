@@ -153,6 +153,21 @@ export function collectAdminIssues(input: {
     }
   }
 
+  if (
+    systemInfo.nodeEnv === "production" &&
+    systemInfo.legacyAdminPasswordConfigured &&
+    !systemInfo.legacyAdminSessionConfigured
+  ) {
+    issues.push({
+      id: "admin-session-secret-missing",
+      severity: "critical",
+      title: "Legacy admin cookie signing disabled",
+      detail:
+        "Set ADMIN_SESSION_SECRET on the Next server (distinct from ADMIN_PASSWORD). Legacy username/password sign-in stays closed until it is set.",
+      relatedTab: "system",
+    });
+  }
+
   if (!systemInfo.adminApiKeyConfigured && apiHealthy) {
     issues.push({
       id: "admin-key-open",
@@ -178,8 +193,8 @@ export function collectAdminIssues(input: {
       severity: "warning",
       title: "Supabase service role key missing",
       detail:
-        "Set SUPABASE_SERVICE_ROLE_KEY on the Next server to list, create, and delete users from the Users tab.",
-      relatedTab: "users",
+        "Set SUPABASE_SERVICE_ROLE_KEY on the Next server to manage users (Users tab) and promo codes (Billing tab).",
+      relatedTab: "billing",
     });
   }
 

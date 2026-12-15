@@ -5,12 +5,16 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { AdminIngestPanel } from "@/components/AdminIngestPanel";
 import { AdminSourcesPanel } from "@/components/AdminSourcesPanel";
+import { AdminBillingSubscribersPanel } from "@/components/admin/AdminBillingSubscribersPanel";
+import { AdminPromoCodesPanel } from "@/components/admin/AdminPromoCodesPanel";
 import { AdminUsersPanel } from "@/components/admin/AdminUsersPanel";
 import { ClientErrorBoundary } from "@/components/ClientErrorBoundary";
+import { ADMIN_OVERVIEW_CLIENT_TIMEOUT_MS } from "@/lib/admin-proxy-client";
 import type { AdminOverview } from "@/lib/admin-types";
 import { collectAdminIssues, countIssuesBySeverity, type AdminIssue } from "@/lib/admin-issues";
 import type { AdminSystemInfo } from "@/lib/admin-system-info";
 import { DEV_BACKEND_ORIGIN } from "@/lib/api-base";
+import { fetchJsonSafe, type SafeFetchResult } from "@/lib/api-resilience";
 import { safeHttpUrl } from "@/lib/safe-url";
 
 const TABS = [
@@ -18,6 +22,7 @@ const TABS = [
   { id: "general", label: "General" },
   { id: "system", label: "System" },
   { id: "users", label: "Users" },
+  { id: "billing", label: "Billing" },
   { id: "issues", label: "Issues" },
 ] as const;
 
@@ -75,13 +80,24 @@ export function AdminDashboardPanel({
   );
 
   const load = useCallback(async () => {
+    async function fetchOverview(): Promise<SafeFetchResult<DashboardPayload>> {
+      return fetchJsonSafe<DashboardPayload>("/api/admin/overview", {
+        cache: "no-store",
+        timeoutMs: ADMIN_OVERVIEW_CLIENT_TIMEOUT_MS,
+      });
+    }
+
     try {
-      const response = await fetch("/api/admin/overview");
-      if (!response.ok) {
+      let result = await fetchOverview();
+      if (!result.ok && result.status === 401) {
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        result = await fetchOverview();
+      }
+      if (!result.ok) {
         setLoadError(true);
         return;
       }
-      const payload = (await response.json()) as DashboardPayload;
+      const payload = result.data;
       setData((prev) => ({
         overview: payload.overview ?? prev.overview,
         apiHealthy: payload.apiHealthy,
@@ -373,6 +389,17 @@ export function AdminDashboardPanel({
         <ClientErrorBoundary title="Users panel could not load">
           <AdminUsersPanel supabaseConfigured={systemInfo.supabaseConfigured} />
         </ClientErrorBoundary>
+      ) : null}
+
+      {tab === "billing" ? (
+        <div className="space-y-12">
+          <ClientErrorBoundary title="Subscribers panel could not load">
+            <AdminBillingSubscribersPanel supabaseConfigured={systemInfo.supabaseConfigured} />
+          </ClientErrorBoundary>
+          <ClientErrorBoundary title="Promo codes panel could not load">
+            <AdminPromoCodesPanel supabaseConfigured={systemInfo.supabaseConfigured} />
+          </ClientErrorBoundary>
+        </div>
       ) : null}
 
       {tab === "issues" ? (

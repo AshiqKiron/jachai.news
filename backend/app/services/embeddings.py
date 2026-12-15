@@ -5,6 +5,11 @@ import struct
 import httpx
 
 from app.core.config import settings
+from app.services.ai_input_sanitizer import (
+    InputValidationError,
+    MAX_USER_TEXT_CHARS,
+    sanitize_plain_text,
+)
 
 EMBEDDING_DIM = 768
 
@@ -27,9 +32,13 @@ def _local_deterministic_embedding(text: str, dim: int = EMBEDDING_DIM) -> list[
 
 
 async def embed_text(text: str) -> list[float]:
+    try:
+        normalized = sanitize_plain_text(text, min_chars=1, max_chars=MAX_USER_TEXT_CHARS).text
+    except InputValidationError:
+        normalized = " ".join(text.split())[:MAX_USER_TEXT_CHARS]
     if settings.gemini_api_key:
-        return await _gemini_embed(text)
-    return _local_deterministic_embedding(text)
+        return await _gemini_embed(normalized)
+    return _local_deterministic_embedding(normalized)
 
 
 async def _gemini_embed(text: str) -> list[float]:

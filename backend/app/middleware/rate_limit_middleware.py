@@ -15,8 +15,11 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         if not path.startswith(settings.api_v1_prefix):
             return await call_next(request)
 
-        if path in (f"{settings.api_v1_prefix}/openapi.json",):
-            return await call_next(request)
+        if not settings.expose_openapi and path in (
+            f"{settings.api_v1_prefix}/openapi.json",
+            "/openapi.json",
+        ):
+            return JSONResponse(status_code=404, content={"detail": "Not found."})
 
         tier, identity = await resolve_rate_limit_tier(request.headers.get("Authorization"))
         if tier == "anon":

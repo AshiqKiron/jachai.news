@@ -28,6 +28,13 @@ def test_leaves_asyncpg_unchanged() -> None:
     assert normalize_async_database_url(url) == url
 
 
+def test_rejects_unknown_database_url_query_params() -> None:
+    with pytest.raises(ValueError, match="Unsupported query parameter"):
+        parse_async_database_url(
+            "postgresql://user:pass@localhost:5432/shorup?sslmode=require&options=-c%20default_transaction_read_only%3Doff"
+        )
+
+
 def test_strips_sslmode_and_marks_pooler_remote() -> None:
     parsed = parse_async_database_url(
         "postgresql://user:pass@aws-1-ap-south-1.pooler.supabase.com:6543/postgres?sslmode=require"

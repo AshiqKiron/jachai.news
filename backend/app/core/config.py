@@ -20,6 +20,15 @@ class Settings(BaseSettings):
     database_pool_recycle_seconds: int = 1800
 
     cors_origins: list[str] = ["http://localhost:3000"]
+    # Merged into CORS allowlist (origins only) — e.g. https://khatinews.com
+    site_url: str | None = None
+    admin_site_url: str | None = None
+    # Comma-free JSON list in env, e.g. TRUSTED_HOSTS='["api.khatinews.com","localhost"]' — empty disables host check
+    trusted_hosts: list[str] = []
+    # Expose /docs and OpenAPI schema (defaults on when SENTRY_ENVIRONMENT is development/local)
+    api_expose_docs: bool | None = None
+    api_max_body_bytes: int = 2 * 1024 * 1024
+    api_key_min_length: int = 24
 
     gemini_api_key: str | None = None
     groq_api_key: str | None = None
@@ -95,6 +104,13 @@ class Settings(BaseSettings):
     @property
     def ingest_uses_queue(self) -> bool:
         return bool(self.ingest_async_enabled and self.redis_url)
+
+    @property
+    def expose_openapi(self) -> bool:
+        if self.api_expose_docs is not None:
+            return self.api_expose_docs
+        env = self.sentry_environment.strip().lower()
+        return env in {"development", "dev", "local", "test"}
 
 
 settings = Settings()

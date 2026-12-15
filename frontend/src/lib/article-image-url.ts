@@ -10,11 +10,14 @@ export function resolveArticleImageUrl(imageUrl?: string | null): string {
 
 export function resolveStoryLeadImageUrl(story: {
   slug: string;
-  articles: { imageUrl?: string }[];
+  articles: { imageUrl?: string; socialPreview?: { imageUrl?: string } }[];
 }): string {
   for (const article of story.articles) {
-    const safe = safeImageSrc(article.imageUrl, STORY_IMAGE_PLACEHOLDER);
-    if (safe !== STORY_IMAGE_PLACEHOLDER) return safe;
+    const candidates = [article.imageUrl, article.socialPreview?.imageUrl];
+    for (const candidate of candidates) {
+      const safe = safeImageSrc(candidate, STORY_IMAGE_PLACEHOLDER);
+      if (safe !== STORY_IMAGE_PLACEHOLDER) return safe;
+    }
   }
   return STORY_IMAGE_PLACEHOLDER;
 }

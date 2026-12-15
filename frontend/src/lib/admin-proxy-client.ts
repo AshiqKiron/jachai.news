@@ -9,6 +9,8 @@ import { API_WRITE_TIMEOUT_MS, fetchJsonSafe } from "@/lib/api-resilience";
 export const ADMIN_INGEST_CLIENT_TIMEOUT_MS = 16 * 60 * 1000;
 /** Full source catalog (seed + custom) can be slow on hosted Postgres. */
 export const ADMIN_SOURCES_CLIENT_TIMEOUT_MS = 20_000;
+/** Matches server-side overview proxy timeout (hosted Supabase round-trips). */
+export const ADMIN_OVERVIEW_CLIENT_TIMEOUT_MS = 20_000;
 
 function requestErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof Error) {

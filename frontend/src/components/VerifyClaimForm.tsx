@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import { validateClaimSubmission } from "@/lib/claim-input";
+import { buildClaimSubmissionPayload, validateClaimSubmission } from "@/lib/claim-input";
 import { subscribeVerificationJob } from "@/lib/verification-progress";
 import { submitVerification } from "@/lib/verifications";
 
@@ -40,10 +40,8 @@ export function VerifyClaimForm() {
 
     setSubmitting(true);
     try {
-      const result = await submitVerification({
-        text: text.trim() || undefined,
-        url: url.trim() || undefined,
-      });
+      const payload = buildClaimSubmissionPayload(text, url);
+      const result = await submitVerification(payload);
       if (!result.accepted || !result.guardrail_passed) {
         setError(result.blocked_reasons?.join(" ") || "Submission blocked.");
         return;

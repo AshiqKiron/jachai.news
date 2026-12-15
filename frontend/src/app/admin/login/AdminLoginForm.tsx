@@ -41,7 +41,18 @@ export function AdminLoginForm() {
         router.push(next);
         router.refresh();
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Login failed.");
+        const message = err instanceof Error ? err.message : "Login failed.";
+        if (message.includes("ADMIN_SESSION_SECRET")) {
+          setError(
+            "Legacy admin sign-in is not enabled on this server. Set ADMIN_PASSWORD and ADMIN_SESSION_SECRET in the frontend environment (Vercel → Settings → Environment Variables), then redeploy.",
+          );
+        } else if (message.includes("Admin credentials are not configured")) {
+          setError(
+            "Admin sign-in is not configured. Set ADMIN_PASSWORD (and ADMIN_SESSION_SECRET in production) on the Next server, or sign in with a Supabase account listed in ADMIN_EMAILS.",
+          );
+        } else {
+          setError(message);
+        }
       } finally {
         setLoading(false);
       }

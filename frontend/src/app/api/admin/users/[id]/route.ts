@@ -1,23 +1,14 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 
-import { ADMIN_COOKIE_NAME, verifyAdminSession } from "@/lib/admin-auth";
+import { requireAdminRouteAuthorized } from "@/lib/admin-route-auth";
 import { deleteAdminUser, setAdminUserPlan, updateAdminUserProfile } from "@/lib/admin-users";
 import type { AdminUserPlan } from "@/lib/admin-user-types";
-import { validateDisplayName } from "@/lib/auth-input";
+import { normalizedDisplayName, validateDisplayName } from "@/lib/auth-input";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-async function requireLegacyAdminSession() {
-  const session = (await cookies()).get(ADMIN_COOKIE_NAME)?.value;
-  if (!(await verifyAdminSession(session))) {
-    return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
-  }
-  return null;
-}
-
 export async function PATCH(request: Request, context: RouteContext) {
-  const unauthorized = await requireLegacyAdminSession();
+  const unauthorized = await requireAdminRouteAuthorized(request);
   if (unauthorized) return unauthorized;
 
   const { id: userId } = await context.params;
@@ -45,7 +36,8 @@ export async function PATCH(request: Request, context: RouteContext) {
 
   try {
     if (body.displayName !== undefined) {
-      await updateAdminUserProfile(userId, { displayName: body.displayName });
+      const safeName = body.displayName.length ? normalizedDisplayName(body.displayName) : "";
+      await updateAdminUserProfile(userId, { displayName: safeName });
     }
     if (body.plan !== undefined) {
       await setAdminUserPlan(userId, body.plan);
@@ -58,8 +50,8 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
 }
 
-export async function DELETE(_request: Request, context: RouteContext) {
-  const unauthorized = await requireLegacyAdminSession();
+export async function DELETE(request: Request, context: RouteContext) {
+  const unauthorized = await requireAdminRouteAuthorized(request);
   if (unauthorized) return unauthorized;
 
   const { id: userId } = await context.params;

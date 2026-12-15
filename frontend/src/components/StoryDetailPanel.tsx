@@ -175,7 +175,10 @@ export function StoryDetailPanel({ slug: slugParam, initialStory = null }: Props
   const leadImage = resolveStoryLeadImageUrl(story);
   const showLeadImage = leadImage !== STORY_IMAGE_PLACEHOLDER;
   const leadSourceName = showLeadImage
-    ? story.articles.find((article) => article.imageUrl?.trim() === leadImage)?.sourceName
+    ? story.articles.find((article) => {
+        const urls = [article.imageUrl, article.socialPreview?.imageUrl].filter(Boolean) as string[];
+        return urls.some((url) => url.trim() === leadImage);
+      })?.sourceName
     : undefined;
   return (
     <>

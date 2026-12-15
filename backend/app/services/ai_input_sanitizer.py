@@ -95,6 +95,29 @@ def sanitize_plain_text(
     return SanitizedUserInput(text=cleaned, truncated=truncated)
 
 
+def sanitize_short_label(
+    text: str,
+    *,
+    min_chars: int = 2,
+    max_chars: int = 120,
+) -> str:
+    """Plain-text labels (source names, display names) — no HTML or control characters."""
+    from app.services.article_enrichment import strip_html_to_text
+
+    if not text or not text.strip():
+        raise InputValidationError("Name is required.")
+    cleaned = strip_invisible_and_controls(unicodedata.normalize("NFKC", text))
+    cleaned = strip_html_to_text(cleaned) or ""
+    cleaned = _normalize_whitespace(cleaned)
+    if len(cleaned) < min_chars:
+        raise InputValidationError("Name is too short.")
+    if "<" in cleaned or ">" in cleaned:
+        raise InputValidationError("Name cannot include HTML or control characters.")
+    if len(cleaned) > max_chars:
+        cleaned = cleaned[:max_chars]
+    return cleaned
+
+
 def sanitize_headline(title: str) -> str:
     cleaned = strip_invisible_and_controls(unicodedata.normalize("NFKC", title))
     cleaned = _normalize_whitespace(cleaned)

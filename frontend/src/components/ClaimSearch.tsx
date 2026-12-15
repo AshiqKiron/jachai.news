@@ -3,6 +3,10 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import {
+  normalizedVerificationSearchQuery,
+  validateVerificationSearchQuery,
+} from "@/lib/claim-input";
 import { searchVerifiedClaims, type VerifiedClaim } from "@/lib/verifications";
 
 export function ClaimSearch() {
@@ -12,11 +16,17 @@ export function ClaimSearch() {
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
   const [apiUnreachable, setApiUnreachable] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
 
   async function onSearch(e: React.FormEvent) {
     e.preventDefault();
-    const q = query.trim();
-    if (q.length < 2) return;
+    const validation = validateVerificationSearchQuery(query);
+    if (!validation.ok) {
+      setSearchError(validation.message);
+      return;
+    }
+    const q = normalizedVerificationSearchQuery(query);
+    setSearchError(null);
     setLoading(true);
     setSearched(true);
     setApiUnreachable(false);
@@ -39,12 +49,13 @@ export function ClaimSearch() {
         />
         <button
           type="submit"
-          disabled={loading || query.trim().length < 2}
+          disabled={loading || !validateVerificationSearchQuery(query).ok}
           className="rounded-lg border border-zinc-600 px-4 py-2 text-sm text-zinc-200 disabled:opacity-50 sm:shrink-0"
         >
           {loading ? "…" : "Search"}
         </button>
       </form>
+      {searchError && <p className="text-xs text-red-400">{searchError}</p>}
       {searched && !apiUnreachable && (
         <p className="text-xs text-zinc-500">
           {total} match{total === 1 ? "" : "es"}

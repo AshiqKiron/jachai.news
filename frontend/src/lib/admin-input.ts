@@ -33,7 +33,6 @@ export function sanitizeSourceName(name: string): string {
 export function validateRssSourceInput(name: string, feedUrl: string): AdminInputValidation {
   const nameCheck = validateSourceName(name);
   if (!nameCheck.ok) return nameCheck;
-  const trimmedName = name.trim();
   const trimmedUrl = feedUrl.trim();
 
   if (!trimmedUrl) return { ok: false, message: "Feed URL is required." };

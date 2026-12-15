@@ -34,6 +34,7 @@ from app.services.article_excerpts import note_article_excerpt
 from app.services.article_titles import note_article_title
 from app.services.cluster_events import log_cluster_merge
 from app.services.feed_polite_fetch import FeedFetchOutcome, FeedJob, fetch_feeds_politely
+from app.services.google_news_resolver import fill_lead_image_from_publisher
 from app.services.rss_parser import ParsedFeedItem
 from app.services.social_preview import load_frozen_preview, page_notes_correction, text_notes_correction
 from app.services.source_ingest_mode import source_uses_rss_pull
@@ -594,7 +595,19 @@ async def persist_feed_items(
             title_changed = normalize_article_title(existing.title) != clean_title
             excerpt_changed = bool(item.excerpt) and item.excerpt != existing.excerpt
             if not title_changed and not excerpt_changed:
-                result.articles_skipped_duplicate += 1
+                if item.image_url and not existing.image_url:
+                    _apply_item_fields(
+                        existing,
+                        item,
+                        source,
+                        ingest_feed_url=ingest_feed_url,
+                        now=now,
+                    )
+                elif not existing.image_url:
+                    await fill_lead_image_from_publisher(existing, item)
+                    result.articles_skipped_duplicate += 1
+                else:
+                    result.articles_skipped_duplicate += 1
                 continue
             if item.excerpt and item.excerpt != existing.excerpt:
                 await note_article_excerpt(session, existing, existing.excerpt)
@@ -608,6 +621,8 @@ async def persist_feed_items(
             else:
                 result.articles_skipped_duplicate += 1
             _apply_item_fields(existing, item, source, ingest_feed_url=ingest_feed_url, now=now)
+            if not existing.image_url:
+                await fill_lead_image_from_publisher(existing, item)
             await _note_correction(existing, clean_title, item.excerpt, fetch_page=revised)
             if existing.cluster is not None:
                 _touch_cluster(existing.cluster, at=now)
@@ -670,6 +685,7 @@ async def persist_feed_items(
         session.add(article)
         await session.flush()
         _apply_item_fields(article, item, source, ingest_feed_url=ingest_feed_url, now=now)
+        await fill_lead_image_from_publisher(article, item)
         if item.excerpt:
             await note_article_excerpt(session, article, item.excerpt)
         await note_article_title(session, article, clean_title)

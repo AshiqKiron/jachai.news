@@ -90,7 +90,9 @@ function mapClusterArticles(cluster: Cluster | ClusterDetail): Story["articles"]
     headline: article.title,
     url: article.url,
     excerpt: article.excerpt ?? "",
-    imageUrl: resolveArticleImageUrl(article.image_url),
+    imageUrl: resolveArticleImageUrl(
+      article.image_url ?? article.social_preview_image_url,
+    ),
     publishedAt: article.published_at ?? cluster.created_at,
     sourceName: article.source_name ?? undefined,
     biasScore: article.bias_score ?? undefined,

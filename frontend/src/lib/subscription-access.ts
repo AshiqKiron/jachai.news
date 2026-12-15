@@ -1,5 +1,6 @@
 import { cache } from "react";
 
+import { sanitizeDisplayName } from "@/lib/auth-input";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { isActiveProSubscription } from "@/lib/subscription-entitlement";
 
@@ -21,7 +22,7 @@ function displayNameFromUser(user: {
 }): string | null {
   const fromMeta =
     typeof user.user_metadata?.display_name === "string"
-      ? user.user_metadata.display_name.trim()
+      ? sanitizeDisplayName(user.user_metadata.display_name)
       : "";
   if (fromMeta) return fromMeta;
   const local = user.email?.split("@")[0]?.trim();

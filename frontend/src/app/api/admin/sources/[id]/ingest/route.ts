@@ -6,7 +6,7 @@ import { requireAdminRouteAuthorized } from "@/lib/admin-route-auth";
 type RouteContext = { params: Promise<{ id: string }> };
 
 export async function POST(_request: Request, context: RouteContext) {
-  const unauthorized = await requireAdminRouteAuthorized();
+  const unauthorized = await requireAdminRouteAuthorized(_request);
   if (unauthorized) return unauthorized;
 
   const { id } = await context.params;

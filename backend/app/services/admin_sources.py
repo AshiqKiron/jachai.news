@@ -7,7 +7,7 @@ from app.models.article import Article
 from app.models.cluster import Cluster
 from app.models.source import Source
 from app.schemas.admin import AdminSourceCreate, AdminSourceStat, AdminSourceUpdate
-from app.services.ai_input_sanitizer import InputValidationError, validate_http_url
+from app.services.ai_input_sanitizer import InputValidationError, sanitize_short_label, validate_http_url
 from app.services.source_ingest_mode import (
     FILE_INGEST_PLACEHOLDER_URL,
     INGEST_MODE_FILE,
@@ -93,10 +93,18 @@ def _resolve_create_feed_url(payload: AdminSourceCreate) -> tuple[str, str]:
     return _validate_feed_url(payload.feed_url), INGEST_MODE_RSS
 
 
+def _validated_source_name(raw_name: str) -> str:
+    try:
+        return sanitize_short_label(raw_name, max_chars=255)
+    except InputValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+
+
 async def create_admin_source(session: AsyncSession, payload: AdminSourceCreate) -> AdminSourceStat:
-    name = payload.name.strip()
-    if not name:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Name is required.")
+    name = _validated_source_name(payload.name)
     feed_url, ingest_mode = _resolve_create_feed_url(payload)
 
     existing = await session.scalar(select(Source).where(Source.name == name))

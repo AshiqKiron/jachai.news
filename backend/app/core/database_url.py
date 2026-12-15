@@ -17,6 +17,7 @@ _LOCAL_HOSTS = frozenset(
     }
 )
 _SSL_MODES = frozenset({"disable", "allow", "prefer", "require", "verify-ca", "verify-full"})
+_ALLOWED_DATABASE_URL_QUERY_KEYS = frozenset({"sslmode"})
 _USERINFO_RE = re.compile(r"(?i)([a-z][a-z0-9+.-]*://)[^/\s:@]+:[^@\s/]+@")
 
 
@@ -48,7 +49,13 @@ def parse_async_database_url(url: str) -> AsyncDatabaseUrl:
     ssl_mode: str | None = None
     if parts.query:
         for key, value in parse_qsl(parts.query, keep_blank_values=True):
-            if key.lower() == "sslmode" and value.lower() in _SSL_MODES:
+            key_lower = key.lower()
+            if key_lower not in _ALLOWED_DATABASE_URL_QUERY_KEYS:
+                raise ValueError(
+                    f"Unsupported query parameter in database URL: {key!r}. "
+                    "Only sslmode is accepted; use DATABASE_POOL_MODE for pooler settings."
+                )
+            if key_lower == "sslmode" and value.lower() in _SSL_MODES:
                 ssl_mode = value.lower()
         cleaned = urlunsplit((parts.scheme, parts.netloc, parts.path, "", parts.fragment))
     if cleaned.startswith("postgresql+asyncpg://"):
