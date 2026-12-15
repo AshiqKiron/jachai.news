@@ -18,6 +18,8 @@ khatinews.com uses **one Supabase Postgres** for **auth**, **Pro**, user activit
   - `20251112190000_user_story_activity.sql` — `story_follows`, `story_read_events`, `article_click_events` (synced from PWA when signed in)
   - `20251201120000_lock_news_tables_postgrest.sql` — RLS + revoke on news/ops tables (`articles`, `clusters`, …) so anon key cannot read/write via PostgREST (FastAPI pooler only)
   - `20251208120000_lock_news_tables_postgrest.sql` — same lock for every later public table that is not a user table (`feed_pull_cache`, `ingest_runs`, …), including `service_role`. API boot applies the same revoke in **`014_lock_client_roles.sql`**
+  - `20251215103000_billing_checkout_reference.sql` — unique **`payment_transactions.checkout_reference`** for PayEurasia `payment.reference`
+  - `20251215120000_promo_codes.sql` — **`promo_codes`**, **`promo_code_redemptions`** (service-role writes; users SELECT own redemptions)
 - **Hosted project**: [dashboard](https://supabase.com/dashboard/project/xbadshfnetqzpvdavaef) — project ref `xbadshfnetqzpvdavaef` (`supabase link --project-ref xbadshfnetqzpvdavaef`)
 - Frontend types: `frontend/src/lib/database.types.ts` — **keep in sync** when migrations change
 
@@ -42,7 +44,9 @@ npx supabase gen types typescript --local > frontend/src/lib/database.types.ts
 | `public.profiles` | One row per `auth.users`; `locale` `en` \| `bn`; auto-created via `handle_new_user` trigger |
 | `public.subscriptions` | One row per user (`user_id` unique); `subscription_plan` day/monthly/yearly; `subscription_status` trialing/active/past_due/canceled/expired |
 | `public.bkash_agreements` | Saved PayEurasia customer/agreement refs per user (table name legacy; planned) |
-| `public.payment_transactions` | PayEurasia (default `provider`) charges linked to `subscription_id`; `metadata` jsonb |
+| `public.payment_transactions` | PayEurasia (default `provider`) charges linked to `subscription_id`; optional **`checkout_reference`**; `metadata` jsonb |
+| `public.promo_codes` | Admin-managed discount codes (`percent_off`, plan allowlist, redemption caps) |
+| `public.promo_code_redemptions` | One row per user per code; ties to checkout / payment when applied |
 | `public.saved_dossiers` | Per-user research notes + source URLs (full CRUD for owner) |
 | `public.custom_alerts` | Per-user saved search/alert queries (full CRUD for owner) |
 | `public.story_follows` | Pro story follows (`cluster_slug`); client upsert via `story-activity-sync.ts` |
@@ -53,7 +57,7 @@ npx supabase gen types typescript --local > frontend/src/lib/database.types.ts
 
 - RLS enabled on all public tables above
 - **Profiles**: users SELECT/UPDATE own row
-- **Subscriptions / payment agreements / payments**: users SELECT own rows only; **no client INSERT/UPDATE/DELETE** (explicit deny policies in hardening migration) — writes for **service role** only
+- **Subscriptions / payment agreements / payments / promo codes**: users SELECT own rows only (promo: codes are not client-readable except via server validate route); **no client INSERT/UPDATE/DELETE** on billing tables (explicit deny policies in hardening migration) — writes for **service role** only (checkout + webhook + admin promo CRUD)
 - **Dossiers / alerts**: users full CRUD on own rows (`auth.uid() = user_id`)
 - **Story activity** (`20251112190000_user_story_activity.sql`): **`story_follows`** — users SELECT/INSERT/DELETE own rows; **`story_read_events`** / **`article_click_events`** — users SELECT/INSERT own rows (append-only from client)
 - Never use `NEXT_PUBLIC_SUPABASE_ANON_KEY` for subscription writes or admin bootstrap; use server routes with `SUPABASE_SERVICE_ROLE_KEY`
@@ -66,7 +70,7 @@ npx supabase gen types typescript --local > frontend/src/lib/database.types.ts
 - **Admin Users tab** (`lib/admin-users.ts`, server-only): `auth.admin.listUsers` / create / delete; reads `profiles` + `subscriptions`; **`setAdminUserPlan`** upserts active `subscriptions` rows for manual Pro grants — never expose service role to the browser (proxies under `/api/admin/users*` with legacy admin cookie)
 - **Pro entitlements**: server `getProAccessState()` in `subscription-access.ts` SELECTs own `subscriptions` row (RLS); `subscription-entitlement.ts` implements `isActiveProSubscription`; type helper `SubscriptionEntitlementRow` in `database.types.ts`. Override locally with `NEXT_PUBLIC_MOCK_PRO=true`
 - **Story activity sync** (browser, anon key + session): `lib/story-activity-sync.ts` — fire-and-forget upsert/delete on **`story_follows`**, insert on **`story_read_events`** / **`article_click_events`**; **`components/StoryActivityHydrator.tsx`** in root **`layout.tsx`** merges server follows into **`followed-stories.ts`** localStorage on sign-in
-- Pricing/feature copy stays in `subscription-plans.ts` and `subscription-features.ts` (not in DB)
+- Pricing/feature copy stays in `subscription-plans.ts` and `subscription-features.ts` (not in DB). **Checkout**: `lib/billing/create-checkout.ts` + `lib/billing/fulfill-payment.ts` (service role) — never expose PayEurasia secrets to the browser
 
 ## Migrations conventions
 
