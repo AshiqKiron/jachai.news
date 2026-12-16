@@ -17,9 +17,9 @@ module.exports = {
         },
       },
       fontFamily: {
-        display: ["var(--font-display)", "Georgia", "serif"],
-        sans: ["var(--font-sans)", "system-ui", "sans-serif"],
-        bengali: ["var(--font-bengali)", "system-ui", "sans-serif"],
+        display: ["Helvetica", "Arial", "sans-serif"],
+        sans: ["Helvetica", "Arial", "sans-serif"],
+        bengali: ["var(--font-bengali)", "Helvetica", "Arial", "sans-serif"],
       },
     },
   },

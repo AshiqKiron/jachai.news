@@ -63,9 +63,17 @@ export async function listAdminPromoCodes(): Promise<AdminPromoCodesListResponse
       .order("created_at", { ascending: false });
 
     if (error) {
-      const hint = error.message.includes("promo_codes")
-        ? " Apply migration supabase/migrations/20251215120000_promo_codes.sql (supabase db push)."
-        : "";
+      let hint = "";
+      if (error.message.includes("promo_codes") && error.message.includes("schema cache")) {
+        hint =
+          " Apply migration supabase/migrations/20251215120000_promo_codes.sql (supabase db push).";
+      } else if (
+        error.message.toLowerCase().includes("permission denied") &&
+        error.message.includes("promo_codes")
+      ) {
+        hint =
+          " Apply supabase/migrations/20251216140000_promo_codes_service_role_grants.sql (npm run apply:supabase-sql).";
+      }
       return { configured: true, codes: [], error: `${error.message}${hint}` };
     }
 

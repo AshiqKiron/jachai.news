@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Newsreader, Noto_Sans_Bengali } from "next/font/google";
+import { Noto_Sans_Bengali } from "next/font/google";
 
 import { InstallPWA } from "@/components/InstallPWA";
 import { StoryActivityHydrator } from "@/components/StoryActivityHydrator";
@@ -9,8 +9,6 @@ import { ThemeProvider } from "@/components/ThemeProvider";
 import { DEV_UNREGISTER_STALE_SERVICE_WORKER_SCRIPT } from "@/lib/chunk-load-error";
 import "@/styles/globals.css";
 
-const sans = Inter({ subsets: ["latin"], variable: "--font-sans" });
-const display = Newsreader({ subsets: ["latin"], variable: "--font-display" });
 const bengali = Noto_Sans_Bengali({ subsets: ["bengali"], variable: "--font-bengali" });
 
 const siteOrigin =
@@ -56,7 +54,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="bn"
-      className={`${sans.variable} ${display.variable} ${bengali.variable}`}
+      className={bengali.variable}
       suppressHydrationWarning
     >
       <head>

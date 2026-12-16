@@ -18,7 +18,9 @@ DECLARE
     'custom_alerts',
     'story_follows',
     'story_read_events',
-    'article_click_events'
+    'article_click_events',
+    'promo_codes',
+    'promo_code_redemptions'
   ];
 BEGIN
   FOR tbl IN
