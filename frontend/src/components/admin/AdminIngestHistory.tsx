@@ -35,29 +35,38 @@ function statusClass(status: AdminIngestRun["status"]): string {
   return "bg-red-500/15 text-red-300";
 }
 
-function preferRuns(current: AdminIngestRun[], incoming: AdminIngestRun[]): AdminIngestRun[] {
-  const currentStamp = current[0]?.finished_at ?? "";
-  const incomingStamp = incoming[0]?.finished_at ?? "";
-  if (incomingStamp > currentStamp) return incoming;
-  if (incomingStamp === currentStamp && incoming.length > current.length) return incoming;
-  return current.length === 0 ? incoming : current;
+function mergeIngestRuns(current: AdminIngestRun[], incoming: AdminIngestRun[]): AdminIngestRun[] {
+  if (incoming.length === 0) return current;
+  const byId = new Map<number, AdminIngestRun>();
+  for (const run of [...current, ...incoming]) {
+    byId.set(run.id, run);
+  }
+  return [...byId.values()].sort((a, b) => {
+    const delta = (b.finished_at ?? "").localeCompare(a.finished_at ?? "");
+    return delta !== 0 ? delta : b.id - a.id;
+  });
 }
 
-function automaticSummary(runs: AdminIngestRun[]): string {
-  const last = runs.find((run) => run.trigger === "automatic");
+function runOutcomeLine(run: AdminIngestRun): string {
+  const when = formatWhen(run.finished_at);
+  const how = triggerLabel(run.trigger);
+  if (run.status === "failed") {
+    return `${when} (${how}) — Failed.`;
+  }
+  if (run.status === "partial") {
+    const feeds = run.sources_failed === 1 ? "1 feed failed" : `${run.sources_failed} feeds failed`;
+    return `${when} (${how}) — Partial. ${feeds}, ${run.articles_created} new articles.`;
+  }
+  const unchanged = run.feeds_not_modified > 0 ? `, ${run.feeds_not_modified} feeds unchanged` : "";
+  return `${when} (${how}) — Successful. ${run.articles_created} new articles (${run.articles_fetched} fetched${unchanged}).`;
+}
+
+function fetchSummary(runs: AdminIngestRun[]): string {
+  const last = runs[0];
   if (!last) {
-    return "No automatic fetch recorded yet. Rows appear after Celery beat finishes a pull, or after you run ingest.";
+    return "No fetch recorded yet. Rows appear after a full pull, Fetch now on a source, or Celery beat.";
   }
-  const when = formatWhen(last.finished_at);
-  if (last.status === "failed") {
-    return `Last automatic fetch: ${when} — Failed.`;
-  }
-  if (last.status === "partial") {
-    const feeds = last.sources_failed === 1 ? "1 feed failed" : `${last.sources_failed} feeds failed`;
-    return `Last automatic fetch: ${when} — Partial. ${feeds}, ${last.articles_created} new articles.`;
-  }
-  const unchanged = last.feeds_not_modified > 0 ? `, ${last.feeds_not_modified} feeds unchanged` : "";
-  return `Last automatic fetch: ${when} — Successful. ${last.articles_created} new articles (${last.articles_fetched} fetched${unchanged}).`;
+  return `Last fetch: ${runOutcomeLine(last)}`;
 }
 
 export function AdminIngestHistory({ initialRuns = [] }: Props) {
@@ -75,7 +84,7 @@ export function AdminIngestHistory({ initialRuns = [] }: Props) {
       }
       const data = (await response.json()) as AdminIngestRun[];
       if (!Array.isArray(data)) return;
-      setRuns((current) => preferRuns(current, data));
+      setRuns((current) => mergeIngestRuns(current, data));
       setRefreshError(null);
     } catch {
       setRefreshError("Could not refresh ingest history.");
@@ -92,13 +101,13 @@ export function AdminIngestHistory({ initialRuns = [] }: Props) {
   }, [load]);
 
   useEffect(() => {
-    setRuns((current) => preferRuns(current, initialRuns));
+    setRuns((current) => mergeIngestRuns(current, initialRuns));
   }, [initialRuns]);
 
   return (
     <div className="mt-5">
       <p className="text-xs font-medium uppercase tracking-widest text-zinc-500">Recent fetches</p>
-      <p className="mt-2 text-sm text-zinc-300">{automaticSummary(runs)}</p>
+      <p className="mt-2 text-sm text-zinc-300">{fetchSummary(runs)}</p>
       <p className="mt-1 text-xs text-zinc-500">
         Successful means the pull finished and every live feed responded. Partial means some feeds failed.
         Failed means the run stopped or every live feed failed. Times are Bangladesh.

@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,11 +17,11 @@ from app.schemas.admin import (
 )
 from app.schemas.ingest import IngestResponse
 from app.services.admin_stats import get_admin_overview
-from app.services.ingest_runs import ingest_run_to_read, list_recent_ingest_runs
+from app.services.ingest_runs import ingest_run_to_read, list_recent_ingest_runs, record_ingest_success
 from app.services.admin_sources import create_admin_source, list_admin_sources, remove_admin_source, update_admin_source
 from app.services.feed_file_import import import_feed_file_for_source
 from app.services.ingest_response import ingest_response_from_result
-from app.services.rss_ingestion import run_rss_ingest_for_source
+from app.services.rss_ingestion import IngestResult, run_rss_ingest_for_source
 from app.models.source import Source
 from app.services.ingest_schedule import (
     ALLOWED_INGEST_INTERVAL_MINUTES,
@@ -30,6 +32,11 @@ from app.services.ingest_schedule import (
 )
 
 router = APIRouter()
+
+
+async def _record_admin_source_pull(*, started_at: datetime, result: IngestResult) -> None:
+    """Single-source RSS pull or file import — show in admin Recent fetches like a full manual run."""
+    await record_ingest_success(trigger="manual", started_at=started_at, result=result)
 
 
 def _require_admin_key(x_admin_key: str | None) -> None:
@@ -144,12 +151,14 @@ async def admin_ingest_source(
     x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"),
 ) -> IngestResponse:
     _require_admin_key(x_admin_key)
+    started_at = datetime.now(timezone.utc)
     try:
         result = await run_rss_ingest_for_source(db, source_id)
     except LookupError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+    await _record_admin_source_pull(started_at=started_at, result=result)
     return ingest_response_from_result(result)
 
 
@@ -169,10 +178,12 @@ async def admin_import_source_file(
 
     raw = await file.read()
     filename = file.filename or "upload.json"
+    started_at = datetime.now(timezone.utc)
     try:
         result = await import_feed_file_for_source(db, source, raw, filename)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
 
     await db.commit()
+    await _record_admin_source_pull(started_at=started_at, result=result)
     return ingest_response_from_result(result)
