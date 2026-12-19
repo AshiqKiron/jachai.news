@@ -5,16 +5,19 @@ import Link from "next/link";
  */
 export function HomeArchiveLink() {
   return (
-    <Link href="/browse" className="text-xs text-zinc-500 hover:text-zinc-300">
-      Browse all
+    <Link
+      href="/browse"
+      className="font-bengali text-sm text-zinc-600 hover:text-accent dark:text-zinc-400"
+    >
+      সব খবর দেখুন · Browse all
     </Link>
   );
 }
 
 export function HomeStoriesSectionTitle() {
   return (
-    <h2 className="text-sm font-medium uppercase tracking-widest text-zinc-500">
-      Top news
+    <h2 className="editorial-kicker">
+      All stories · <span className="font-bengali normal-case">সব খবর</span>
     </h2>
   );
 }

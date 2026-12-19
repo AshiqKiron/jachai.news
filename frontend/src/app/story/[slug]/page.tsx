@@ -53,8 +53,13 @@ export default async function StoryPage({ params }: Props) {
 
   return (
     <div className="space-y-8 pb-8">
-      <Link href="/" className="text-sm text-zinc-500 hover:text-zinc-300">
-        ← Top stories
+      <Link
+        href="/"
+        className="editorial-kicker inline-flex items-center gap-1.5 text-zinc-600 hover:text-accent dark:text-zinc-400"
+      >
+        <span aria-hidden>←</span>
+        <span className="font-bengali normal-case tracking-normal">প্রধান খবর</span>
+        <span>· Top stories</span>
       </Link>
       <StoryDetailPanel key={slug} slug={slug} initialStory={initialStory} />
     </div>

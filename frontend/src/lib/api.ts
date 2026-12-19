@@ -138,17 +138,6 @@ export function fetchClusters(limit = 12, offset = 0) {
   }));
 }
 
-export function fetchRumors(limit = 12) {
-  return apiGet<{ items: Article[]; total: number }>(`/rumors?limit=${limit}`).then((data) => ({
-    ...data,
-    items: (data.items ?? []).map(sanitizeArticle),
-  }));
-}
-
-export function fetchBiasOverview() {
-  return apiGet<{ sources: SourceBias[] }>("/bias");
-}
-
 export async function tryFetchClusterBySlug(slug: string): Promise<ClusterDetail | null> {
   const detail = await tryApiGet<ClusterDetail>(
     `/clusters/${encodeRouteSlug(slug)}`,
@@ -183,8 +172,3 @@ export async function fetchCustomSourcesFeed(): Promise<{ items: NewsSourceRef[]
   return { items: data.items ?? [], fromApi: true };
 }
 
-export async function fetchBiasOverviewFeed(): Promise<{ sources: SourceBias[]; fromApi: boolean }> {
-  const data = await tryApiGet<{ sources: SourceBias[] }>("/bias");
-  if (!data) return { sources: [], fromApi: false };
-  return { sources: data.sources ?? [], fromApi: true };
-}

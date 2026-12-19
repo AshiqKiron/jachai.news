@@ -52,16 +52,6 @@ const nextConfig: NextConfig = {
         headers: base,
       },
       {
-        source: "/verify/:path*",
-        headers: [
-          ...base,
-          {
-            key: "Cache-Control",
-            value: "public, s-maxage=120, stale-while-revalidate=600",
-          },
-        ],
-      },
-      {
         source: "/story/:path*",
         headers: [
           ...base,

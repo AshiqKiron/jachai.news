@@ -12,6 +12,7 @@ import { StoryPartialityTeaser } from "@/components/StoryPartialityTeaser";
 import type { Story } from "@/lib/demo-data";
 import { hasBengaliScript, storySubtitle } from "@/lib/mixed-script-text";
 import { coverageSpectrumModeForStory, topicMetaForStory } from "@/lib/story-topics";
+import { topicPillClass } from "@/lib/topic-pill-styles";
 import { latestRemovalLineEn } from "@/lib/taken-down";
 import { walkbackForStory } from "@/lib/walkback-line";
 
@@ -55,6 +56,7 @@ export function StoryFeedCard({
   const axis = coverageSpectrumModeForStory(story) === "government" ? blindspotAxis(story) : null;
   const leadImage = resolveStoryLeadImageUrl(story);
   const topic = topicMetaForStory(story);
+  const topicPill = topicPillClass(topic.id);
   const showFollow = Boolean(proKnown && isPro && onToggleFollow);
   const isHome = variant === "home";
   const sourceCount = story.articles.length;
@@ -64,21 +66,15 @@ export function StoryFeedCard({
   const removedLine = latestRemovalLineEn(story.articles);
 
   return (
-    <article
-      className={
-        isHome
-          ? "group overflow-hidden rounded-xl border border-zinc-800/80 bg-ink-900/50 transition hover:border-zinc-700/90"
-          : "group overflow-hidden rounded-2xl border border-zinc-800/90 bg-ink-900/70 shadow-lg shadow-black/25 transition hover:border-zinc-700"
-      }
-    >
+    <article className={`group editorial-card ${isHome ? "" : "shadow-lg shadow-black/10"}`}>
       <Link href={`/story/${story.slug}`} className="block">
         <ArticleImage
           src={leadImage}
           alt=""
           className={
             isHome
-              ? "aspect-[16/9] w-full object-cover transition group-hover:opacity-95"
-              : "aspect-[2/1] w-full object-cover transition group-hover:opacity-95"
+              ? "aspect-[16/9] w-full rounded-t-lg object-cover transition group-hover:opacity-95"
+              : "aspect-[2/1] w-full rounded-t-lg object-cover transition group-hover:opacity-95"
           }
         />
       </Link>
@@ -91,8 +87,10 @@ export function StoryFeedCard({
       >
         {isHome ? (
           <p className="min-w-0 font-bengali text-xs text-zinc-500">
-            {topic.labelBn}
-            <span className="text-zinc-600">
+            <span className={`topic-pill topic-pill-inline topic-pill-subdued ${topicPill}`}>
+              {topic.labelBn}
+            </span>
+            <span className="ml-1.5 text-zinc-600">
               {" "}
               · {sourceCount} উৎস
               {axis ? (
@@ -135,7 +133,9 @@ export function StoryFeedCard({
             : "story-title-bn mt-2 text-lg leading-snug text-zinc-50 group-hover:text-white sm:text-xl"
         }
       >
-        <Link href={`/story/${story.slug}`}>{story.titleBn}</Link>
+        <Link href={`/story/${story.slug}`} className="text-inherit no-underline">
+          {story.titleBn}
+        </Link>
       </h2>
       {firstEdit ? (
         <div className="mt-2 rounded-lg border border-rose-300/70 bg-rose-50 px-2.5 py-2 dark:border-rose-400/25 dark:bg-rose-500/10">

@@ -20,6 +20,12 @@ module.exports = {
         display: ["Helvetica", "Arial", "sans-serif"],
         sans: ["Helvetica", "Arial", "sans-serif"],
         bengali: ["var(--font-bengali)", "Helvetica", "Arial", "sans-serif"],
+        "bengali-serif": [
+          "var(--font-bengali-serif)",
+          "var(--font-bengali)",
+          "Georgia",
+          "serif",
+        ],
       },
     },
   },

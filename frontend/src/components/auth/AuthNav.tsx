@@ -11,13 +11,15 @@ import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 
 const signInMenuLink = { href: "/sign-in", label: "Sign in" };
 
+const guestProMenuLinks = [
+  { href: "/about", label: "About us" },
+  { href: "/how-it-works", label: "How it works" },
+] as const;
+
 const registeredMenuLinks = [
   { href: "/profile", label: "Profile" },
   { href: "/blindspot", label: "Blindspot" },
   { href: "/browse", label: "Browse" },
-  { href: "/rumors", label: "Rumors" },
-  { href: "/verify", label: "Verify" },
-  { href: "/bias", label: "Bias" },
 ] as const;
 
 function ChevronDownIcon({ className, open }: { className?: string; open?: boolean }) {
@@ -195,6 +197,18 @@ export function AuthNav() {
       </div>
       {menuOpen ? (
         <div role="menu" className={`${authMenuPanelClass} inset-x-0 min-w-0`}>
+          {guestProMenuLinks.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              role="menuitem"
+              className={authMenuItemClass}
+              onClick={() => setMenuOpen(false)}
+            >
+              {item.label}
+            </Link>
+          ))}
+          <div className="border-t border-zinc-200 dark:border-neutral-700" role="none" />
           <Link
             href={signInMenuLink.href}
             role="menuitem"

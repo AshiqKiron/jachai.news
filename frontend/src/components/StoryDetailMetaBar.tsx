@@ -9,6 +9,7 @@ import { coverageStats, storyPublishedIso } from "@/lib/coverage";
 import type { Story } from "@/lib/demo-data";
 import { formatRelativeTimeEn } from "@/lib/relative-time";
 import { topicIdForStory, topicMetaForStory } from "@/lib/story-topics";
+import { topicPillClass } from "@/lib/topic-pill-styles";
 
 type FollowProps = {
   slug: string;
@@ -66,18 +67,17 @@ export function StoryDetailMetaBar({
   );
 
   return (
-    <div className="flex flex-col gap-3 border-y border-zinc-800/80 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-      <p className="text-xs leading-relaxed text-zinc-400">
+    <div className="flex flex-col gap-3 border-y border-zinc-200 py-3 dark:border-zinc-800/80 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+      <p className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
         <span>
           Published{" "}
           <time dateTime={publishedIso}>{publishedLabel}</time>
         </span>
         <MetaBullet />
-        <Link
-          href={`/?topic=${topicId}`}
-          className="text-zinc-200 underline decoration-zinc-600 underline-offset-2 transition hover:text-white hover:decoration-zinc-400"
-        >
-          <span className="font-bengali">{topic.labelBn}</span>
+        <Link href={`/?topic=${topicId}`} className="align-middle no-underline hover:opacity-90">
+          <span className={`topic-pill topic-pill-inline ${topicPillClass(topicId)}`}>
+            {topic.labelBn}
+          </span>
           <span className="sr-only"> ({topic.labelEn})</span>
         </Link>
         <MetaBullet />

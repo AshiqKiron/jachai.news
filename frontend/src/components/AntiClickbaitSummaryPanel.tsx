@@ -8,16 +8,19 @@ export function AntiClickbaitSummaryPanel({ bullets, className = "" }: Props) {
 
   return (
     <div
-      className={`rounded-xl border border-zinc-800/90 bg-ink-900/40 px-4 py-3.5 ${className}`}
+      className={`editorial-card border-l-4 border-l-accent/80 px-4 py-3.5 ${className}`}
       aria-live="polite"
     >
-      <p className="text-xs text-zinc-500">
-        <span className="font-bengali text-zinc-400">সারসংক্ষেপ</span>
-        <span className="text-zinc-600"> · Quick summary from sources</span>
+      <p className="editorial-kicker">
+        <span className="font-bengali normal-case">মূল পয়েন্ট</span>
+        <span> · Key points from sources</span>
       </p>
-      <ul className="mt-3 list-disc space-y-2 pl-4 marker:text-zinc-600">
+      <ul className="mt-3 list-disc space-y-2 pl-4 marker:text-accent/70">
         {bullets.map((text) => (
-          <li key={text.slice(0, 48)} className="text-sm leading-relaxed text-zinc-300">
+          <li
+            key={text.slice(0, 48)}
+            className="font-bengali text-sm leading-relaxed text-zinc-700 dark:text-zinc-300"
+          >
             {text}
           </li>
         ))}

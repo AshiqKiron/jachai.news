@@ -16,6 +16,7 @@ import { TakenDownVault } from "@/components/TakenDownVault";
 import { WalkbackPin } from "@/components/WalkbackPin";
 import { FirstHeadlineCards } from "@/components/FirstHeadlineCard";
 import { StoryDetailMetaBar } from "@/components/StoryDetailMetaBar";
+import { StoryDetailSidebar } from "@/components/StoryDetailSidebar";
 import { STORY_IMAGE_PLACEHOLDER, resolveStoryLeadImageUrl } from "@/lib/article-image-url";
 import { applyBlindspotDetection, type BlindspotAxisPerspective } from "@/lib/blindspot";
 import { analyzePartiality } from "@/lib/partiality";
@@ -181,17 +182,18 @@ export function StoryDetailPanel({ slug: slugParam, initialStory = null }: Props
       })?.sourceName
     : undefined;
   return (
-    <>
+    <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start lg:gap-10 xl:grid-cols-[minmax(0,1fr)_20rem] xl:gap-12">
+      <div className="min-w-0 space-y-8">
       {fromApi && story.articles.length === 0 ? <ApiDegradedBanner compact /> : null}
 
-      <header className="max-w-3xl space-y-5 xl:max-w-4xl">
+      <header className="space-y-5">
         {showLeadImage ? (
           <figure>
             <ArticleImage
               src={leadImage}
               alt=""
               loading="eager"
-              className="aspect-[16/9] w-full rounded-xl object-cover"
+              className="aspect-[16/9] w-full rounded-md object-cover"
             />
             {leadSourceName ? (
               <figcaption className="mt-1.5 text-xs text-zinc-500">{leadSourceName}</figcaption>
@@ -255,24 +257,42 @@ export function StoryDetailPanel({ slug: slugParam, initialStory = null }: Props
         ) : null}
       </header>
 
+      <div className="lg:hidden">
+        <StoryDetailSidebar story={story} />
+      </div>
+
       <ClientErrorBoundary title="Story coverage could not load">
         <StoryTabs story={story} articles={articles} />
       </ClientErrorBoundary>
-    </>
+      </div>
+
+      <aside className="hidden lg:block">
+        <div className="sticky top-28">
+          <StoryDetailSidebar story={story} />
+        </div>
+      </aside>
+    </div>
   );
 }
 
 function StoryDetailSkeleton() {
   return (
-    <div className="animate-pulse space-y-8">
-      <header className="max-w-3xl space-y-4 xl:max-w-4xl">
-        <div className="aspect-[16/9] w-full rounded-xl bg-zinc-800/70" />
-        <div className="h-3 w-40 rounded bg-zinc-800" />
-        <div className="h-10 w-full max-w-2xl rounded bg-zinc-800" />
-        <div className="h-6 w-3/4 max-w-xl rounded bg-zinc-800/80" />
-        <div className="h-16 w-full rounded bg-zinc-800/60" />
-      </header>
-      <div className="h-12 rounded-xl bg-zinc-800/40" />
+    <div className="animate-pulse lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-10">
+      <div className="space-y-8">
+        <header className="space-y-4">
+          <div className="aspect-[16/9] w-full rounded-md bg-zinc-800/70" />
+          <div className="h-3 w-40 rounded bg-zinc-800" />
+          <div className="h-10 w-full max-w-2xl rounded bg-zinc-800" />
+          <div className="h-6 w-3/4 max-w-xl rounded bg-zinc-800/80" />
+          <div className="h-16 w-full rounded bg-zinc-800/60" />
+        </header>
+        <div className="h-12 rounded-lg bg-zinc-800/40" />
+        <div className="h-64 rounded-lg bg-zinc-800/30" />
+      </div>
+      <aside className="hidden space-y-4 lg:block">
+        <div className="h-48 rounded-lg bg-zinc-800/40" />
+        <div className="h-56 rounded-lg bg-zinc-800/35" />
+      </aside>
     </div>
   );
 }

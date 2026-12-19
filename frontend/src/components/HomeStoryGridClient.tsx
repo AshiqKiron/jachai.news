@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 
 import { HomeArchiveLink, HomeStoriesSectionTitle } from "@/components/HomeArchiveLink";
+import { HomeFeaturedBlock } from "@/components/HomeFeaturedBlock";
 import { HomeTopicFilter } from "@/components/HomeTopicFilter";
 import { LoadMoreButton } from "@/components/LoadMoreButton";
 import { StoryFeedCard } from "@/components/StoryFeedCard";
@@ -163,6 +164,9 @@ export function HomeStoryGridClient() {
     [pinnedStories, activeTopicId],
   );
 
+  const showFeaturedBand = activeTopicId === "all" && filteredStories.length >= 2;
+  const gridStories = showFeaturedBand ? filteredStories.slice(1) : filteredStories;
+
   const followedSet = useMemo(() => new Set(followedSlugs), [followedSlugs]);
 
   const canLoadMore =
@@ -224,6 +228,13 @@ export function HomeStoryGridClient() {
           <HomeTopicFilter {...topicFilterProps} layout="horizontal" />
         </div>
 
+        {showFeaturedBand ? (
+          <HomeFeaturedBlock
+            featured={filteredStories[0]!}
+            trending={filteredStories.slice(1, 6)}
+          />
+        ) : null}
+
         <div>
           <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <HomeStoriesSectionTitle />
@@ -267,7 +278,7 @@ export function HomeStoryGridClient() {
           </div>
           ) : null}
           <div className="card-grid">
-            {filteredStories.map((story) => (
+            {gridStories.map((story) => (
               <div key={story.slug} className="min-w-0">
                 {proKnown && isPro && story.slug === TAKEN_DOWN_PREVIEW_SLUG ? (
                   <p className="mb-2 text-xs font-medium text-amber-800 dark:text-amber-200">

@@ -1,15 +1,21 @@
 import type { Metadata, Viewport } from "next";
-import { Noto_Sans_Bengali } from "next/font/google";
+import { Noto_Sans_Bengali, Noto_Serif_Bengali } from "next/font/google";
 
 import { InstallPWA } from "@/components/InstallPWA";
 import { StoryActivityHydrator } from "@/components/StoryActivityHydrator";
 import { MobileNav } from "@/components/MobileNav";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { DEV_UNREGISTER_STALE_SERVICE_WORKER_SCRIPT } from "@/lib/chunk-load-error";
 import "@/styles/globals.css";
 
 const bengali = Noto_Sans_Bengali({ subsets: ["bengali"], variable: "--font-bengali" });
+const bengaliSerif = Noto_Serif_Bengali({
+  subsets: ["bengali"],
+  variable: "--font-bengali-serif",
+  weight: ["400", "600", "700"],
+});
 
 const siteOrigin =
   process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ??
@@ -42,7 +48,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ecfdf9" },
+    { media: "(prefers-color-scheme: light)", color: "#f9f7f2" },
     { media: "(prefers-color-scheme: dark)", color: "#000000" },
   ],
   width: "device-width",
@@ -54,7 +60,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="bn"
-      className={bengali.variable}
+      className={`${bengali.variable} ${bengaliSerif.variable}`}
       suppressHydrationWarning
     >
       <head>
@@ -72,6 +78,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <StoryActivityHydrator />
           <SiteHeader />
           <main className="site-shell site-main">{children}</main>
+          <SiteFooter />
           <MobileNav />
           <InstallPWA />
         </ThemeProvider>

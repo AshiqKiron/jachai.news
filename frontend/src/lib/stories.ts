@@ -2,19 +2,16 @@ import { unstable_cache } from "next/cache";
 
 import {
   fetchArticlesFeed,
-  fetchBiasOverviewFeed,
-  fetchRumors,
   sanitizeArticle,
   tryApiGet,
   tryFetchClusterBySlug,
   type Article,
   type Cluster,
   type ClusterDetail,
-  type SourceBias,
 } from "@/lib/api";
 import { resolveArticleImageUrl, STORY_IMAGE_PLACEHOLDER } from "@/lib/article-image-url";
 import { applyBlindspotDetection } from "@/lib/blindspot";
-import { BD_SOURCES, DEMO_RUMOR_ARTICLES, DEMO_STORIES, getStoryBySlug, type Story } from "@/lib/demo-data";
+import { DEMO_STORIES, getStoryBySlug, type Story } from "@/lib/demo-data";
 import {
   hasBengaliScript,
   normalizeMixedScriptHeadline,
@@ -191,49 +188,8 @@ export async function resolveStoryBySlug(
   return resolveStoryBySlugCached(slug);
 }
 
-export async function getRumorsFeed(limit = 30): Promise<{ items: Article[]; fromApi: boolean }> {
-  try {
-    const data = await fetchRumors(limit);
-    if (data.items.length > 0) return { items: data.items, fromApi: true };
-  } catch {
-    /* demo fallback */
-  }
-  return { items: DEMO_RUMOR_ARTICLES.slice(0, limit).map(sanitizeArticle), fromApi: false };
-}
-
 export async function getBrowseClusters(limit = FEED_PAGE_SIZE, offset = 0): Promise<StoryPage> {
   return getTopStories(limit, offset);
-}
-
-export type BiasSourceView = {
-  id: string;
-  name: string;
-  nameBn: string;
-  biasScore: number | null;
-};
-
-export async function getBiasSources(): Promise<{ sources: BiasSourceView[]; fromApi: boolean }> {
-  const { sources, fromApi } = await fetchBiasOverviewFeed();
-  if (fromApi && sources.length > 0) {
-    return {
-      fromApi: true,
-      sources: sources.map((s: SourceBias) => ({
-        id: String(s.source_id),
-        name: s.name,
-        nameBn: s.name,
-        biasScore: s.bias_score,
-      })),
-    };
-  }
-  return {
-    fromApi: false,
-    sources: BD_SOURCES.map((s) => ({
-      id: s.id,
-      name: s.name,
-      nameBn: s.nameBn,
-      biasScore: s.biasScore,
-    })),
-  };
 }
 
 export async function getLatestArticlesFeed(
