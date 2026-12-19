@@ -55,15 +55,26 @@ const values = [
   },
 ] as const;
 
-const team = [
+const team: {
+  role: string;
+  name: string;
+  bio: string;
+  href?: string;
+  hrefLabel?: string;
+}[] = [
   {
-    role: "Builder",
+    role: "Co-founder",
+    name: "Ashik Prottoy",
+    bio: "Leads product and design. Shapes khatinews so readers can compare coverage without drowning in tabs.",
+  },
+  {
+    role: "Co-founder",
     name: "Ashiquzzaman Kiron",
-    bio: "Leads product and engineering. Built khatinews to make multi-source Bangladesh coverage readable in one feed.",
+    bio: "Leads engineering and operations. Built the clustering and trust signals that power the feed.",
     href: "https://github.com/AshiqKiron",
     hrefLabel: "GitHub",
   },
-] as const;
+];
 
 export default function AboutPage() {
   return (
@@ -79,16 +90,11 @@ export default function AboutPage() {
           একটা শিরোনাম পড়ে মনে হয় সব জানা — কিন্তু অন্য পত্রিকায় একই খবর ভিন্নভাবে বসে। আমরা সেই
           কণ্ঠগুলো এক জায়গায় এনেছি।
         </p>
-        <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-zinc-600 dark:text-zinc-400">
-          Readers were bouncing between tabs and feeds while outrage traveled faster than context. We
-          built an installable PWA that clusters coverage, surfaces who is quiet on a story, and
-          highlights when papers bury the walk-back line.
-        </p>
       </section>
 
       <section className="mx-auto max-w-3xl space-y-8">
         <div className="text-center">
-          <h2 className="font-display text-2xl text-zinc-900 dark:text-zinc-50">Who builds this</h2>
+          <h2 className="font-display text-2xl text-zinc-900 dark:text-zinc-50">The founders</h2>
           <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
             Independent product focused on Bangladesh — not another republisher.
           </p>
@@ -97,7 +103,7 @@ export default function AboutPage() {
           {team.map((person) => (
             <li
               key={person.name}
-              className="rounded-2xl border border-zinc-200 bg-ink-900/5 p-6 dark:border-zinc-800 dark:bg-ink-900/40 sm:col-span-2 sm:mx-auto sm:max-w-md"
+              className="rounded-2xl border border-zinc-200 bg-ink-900/5 p-6 dark:border-zinc-800 dark:bg-ink-900/40"
             >
               <div
                 className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-accent/15 font-display text-lg text-accent"
@@ -114,14 +120,16 @@ export default function AboutPage() {
               </p>
               <p className="mt-1 font-display text-xl text-zinc-900 dark:text-zinc-50">{person.name}</p>
               <p className="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">{person.bio}</p>
-              <a
-                href={person.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-4 inline-block text-sm font-medium text-accent hover:underline"
-              >
-                {person.hrefLabel}
-              </a>
+              {person.href && person.hrefLabel ? (
+                <a
+                  href={person.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-4 inline-block text-sm font-medium text-accent hover:underline"
+                >
+                  {person.hrefLabel}
+                </a>
+              ) : null}
             </li>
           ))}
         </ul>
@@ -179,14 +187,8 @@ export default function AboutPage() {
             <p className="text-xs font-medium uppercase tracking-widest text-zinc-500">Free</p>
             <p className="mt-1 font-display text-xl text-zinc-900 dark:text-zinc-50">৳0</p>
             <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-400">Clusters, blindspot, verify</p>
-            <Link
-              href="/"
-              className="mt-4 inline-block w-full rounded-lg bg-accent px-3 py-2 text-sm font-medium text-white dark:text-black"
-            >
-              Home feed
-            </Link>
           </div>
-          <div className="rounded-xl border border-accent/40 bg-white p-4 dark:bg-zinc-950">
+          <div className="flex flex-col rounded-xl border border-accent/40 bg-white p-4 dark:bg-zinc-950">
             <p className="text-xs font-medium uppercase tracking-widest text-zinc-500">Pro</p>
             <p className="mt-1 font-display text-xl text-zinc-900 dark:text-zinc-50">
               {formatPlanPrice(monthlyPlan.amountBdt)}
@@ -196,13 +198,13 @@ export default function AboutPage() {
             </p>
             <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-400">Follow, vault, first headline</p>
             <Link
-              href="/pro"
-              className="mt-4 inline-block w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm font-medium text-zinc-900 transition-colors hover:border-accent/40 dark:border-zinc-700 dark:text-zinc-50"
+              href="/pro/checkout?plan=monthly"
+              className="pro-cta mt-4 w-full rounded-lg px-3 py-2.5 text-center text-sm font-medium"
             >
-              Compare plans
+              Buy Pro
             </Link>
           </div>
-          <div className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-950">
+          <div className="flex flex-col rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-950">
             <p className="text-xs font-medium uppercase tracking-widest text-zinc-500">Day pass</p>
             <p className="mt-1 font-display text-xl text-zinc-900 dark:text-zinc-50">
               {formatPlanPrice(dayPassPlan.amountBdt)}
@@ -212,10 +214,10 @@ export default function AboutPage() {
             </p>
             <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-400">Full Pro for 24 hours</p>
             <Link
-              href="/pro"
-              className="mt-4 inline-block w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm font-medium text-zinc-900 transition-colors hover:border-accent/40 dark:border-zinc-700 dark:text-zinc-50"
+              href="/pro/checkout?plan=day"
+              className="mt-4 w-full rounded-lg border border-zinc-200 px-3 py-2.5 text-center text-sm font-medium text-zinc-900 transition-colors hover:border-accent/40 dark:border-zinc-700 dark:text-zinc-50"
             >
-              View on Plans
+              Buy day pass
             </Link>
           </div>
         </div>

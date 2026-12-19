@@ -1,12 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ArticleImage } from "@/components/ArticleImage";
+import { CoverageBar } from "@/components/CoverageBar";
 import { LoadMoreButton } from "@/components/LoadMoreButton";
 import { OutboundLink } from "@/components/OutboundLink";
 import type { Article } from "@/lib/api";
 import { resolveArticleImageUrl } from "@/lib/article-image-url";
+import type { Story } from "@/lib/demo-data";
+import { storyForFeedArticle } from "@/lib/feed-article-story";
+import { encodeRouteSlug } from "@/lib/route-slug";
 import { FEED_PAGE_SIZE } from "@/lib/subscription-features";
 
 type Props = {
@@ -14,11 +18,63 @@ type Props = {
   total: number;
 };
 
+function coverageStoryForArticle(
+  article: Article,
+  clusterStories: Record<string, Story>,
+): Story {
+  const slug = article.cluster_slug?.trim();
+  if (slug) {
+    const clusterStory = clusterStories[slug];
+    if (clusterStory && clusterStory.articles.length > 0) {
+      return clusterStory;
+    }
+  }
+  return storyForFeedArticle(article);
+}
+
 export function BrowseArticlesSection({ initialArticles, total }: Props) {
   const [articles, setArticles] = useState(initialArticles);
   const [feedTotal, setFeedTotal] = useState(total);
+  const [clusterStories, setClusterStories] = useState<Record<string, Story>>({});
+  const clusterStoriesLoaded = useRef<Set<string>>(new Set());
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
+
+  const clusterSlugs = useMemo(() => {
+    const slugs = new Set<string>();
+    for (const article of articles) {
+      const slug = article.cluster_slug?.trim();
+      if (slug) slugs.add(slug);
+    }
+    return [...slugs];
+  }, [articles]);
+
+  useEffect(() => {
+    const missing = clusterSlugs.filter((slug) => !clusterStoriesLoaded.current.has(slug));
+    if (missing.length === 0) return;
+
+    let cancelled = false;
+    void Promise.all(
+      missing.map(async (slug) => {
+        clusterStoriesLoaded.current.add(slug);
+        try {
+          const response = await fetch(`/api/story/${encodeRouteSlug(slug)}`);
+          if (!response.ok || cancelled) return;
+          const payload = (await response.json()) as { story?: Story };
+          if (!payload.story?.articles?.length || cancelled) return;
+          setClusterStories((current) =>
+            current[slug] ? current : { ...current, [slug]: payload.story! },
+          );
+        } catch {
+          /* keep single-article fallback bar */
+        }
+      }),
+    );
+
+    return () => {
+      cancelled = true;
+    };
+  }, [clusterSlugs]);
 
   if (articles.length === 0) return null;
 
@@ -83,6 +139,12 @@ export function BrowseArticlesSection({ initialArticles, total }: Props) {
                   <p className="mt-1 line-clamp-2 text-sm text-zinc-500">{article.excerpt}</p>
                 ) : null}
               </div>
+            </div>
+            <div className="relative z-10 mt-3 overflow-visible">
+              <CoverageBar
+                story={coverageStoryForArticle(article, clusterStories)}
+                compact
+              />
             </div>
           </li>
         ))}

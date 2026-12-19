@@ -41,12 +41,19 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-30 pt-[env(safe-area-inset-top)]">
       <div className="site-utility-bar">
-        <div className="site-shell flex items-center justify-between gap-4 py-2 text-[11px] sm:text-xs">
-          <p className="hidden truncate font-bengali opacity-90 sm:block">
-            একই খবর, বিভিন্ন কণ্ঠ — বাংলাদেশের সংবাদমাধ্যম এক জায়গায়
-          </p>
-          <p className="truncate font-bengali opacity-90 sm:hidden">একই খবর, বিভিন্ন কণ্ঠ</p>
-          <HeaderBanglaDate className="shrink-0 text-[11px] opacity-85 sm:text-xs" />
+        <div className="site-shell flex items-center justify-between gap-4 py-2">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <Link
+              href="/"
+              className="shrink-0 font-display tracking-tight text-white/95 transition-colors hover:text-white"
+            >
+              khatinews<span className="text-white/80">.</span>com
+            </Link>
+            <p className="hidden min-w-0 truncate opacity-90 sm:block">
+              একই খবর, বিভিন্ন কণ্ঠ — বাংলাদেশের সংবাদমাধ্যম এক জায়গায়
+            </p>
+          </div>
+          <HeaderBanglaDate className="shrink-0 opacity-85" inheritFont />
         </div>
       </div>
 
@@ -56,12 +63,15 @@ export function SiteHeader() {
             <ThemeToggle />
             <AuthNav />
           </div>
-          <Link href="/" className="text-center">
+          <Link
+            href="/"
+            className="relative z-10 text-center transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+          >
             <span className="font-display text-2xl tracking-tight text-zinc-900 dark:text-zinc-50 sm:text-3xl">
               khatinews<span className="text-accent">.</span>com
             </span>
           </Link>
-          <p className="max-w-md text-center text-[11px] leading-snug text-zinc-600 sm:text-xs dark:text-zinc-400">
+          <p className="font-ui max-w-md text-center text-xs leading-normal text-zinc-600 sm:text-sm dark:text-zinc-400">
             See every side of the story in one place.
           </p>
         </div>

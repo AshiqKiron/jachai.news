@@ -9,7 +9,7 @@ from datetime import timezone
 from sqlalchemy import Integer, bindparam, column, func, select, text
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import contains_eager, defer, load_only, raiseload
+from sqlalchemy.orm import contains_eager, defer, joinedload, load_only, raiseload
 from sqlalchemy.orm.attributes import set_committed_value
 from sqlalchemy.sql import Select
 
@@ -63,8 +63,7 @@ def article_newest_first_key(article: Article) -> tuple[bool, float, int]:
     return (False, -published.timestamp(), -article.id)
 
 
-def public_article_read_options() -> tuple[object, ...]:
-    """Skip columns the public JSON never returns, and skip unused relationships."""
+def _public_article_column_options() -> tuple[object, ...]:
     return (
         defer(Article.body_text),
         defer(Article.ingest_feed_url),
@@ -72,10 +71,26 @@ def public_article_read_options() -> tuple[object, ...]:
         defer(Article.social_preview_description),
         defer(Article.social_preview_image_url),
         defer(Article.social_preview_captured_at),
-        raiseload(Article.source),
         raiseload(Article.titles),
         raiseload(Article.excerpts),
+    )
+
+
+def public_article_read_options() -> tuple[object, ...]:
+    """Skip columns the public JSON never returns, and skip unused relationships."""
+    return (
+        *_public_article_column_options(),
+        raiseload(Article.source),
         raiseload(Article.cluster),
+    )
+
+
+def public_article_feed_list_options() -> tuple[object, ...]:
+    """Article browse feed: source + cluster labels for coverage UI without loading cluster bodies."""
+    return (
+        *_public_article_column_options(),
+        joinedload(Article.source).load_only(Source.name, Source.bias_score),
+        joinedload(Article.cluster).load_only(Cluster.slug, Cluster.category, Cluster.category_bn),
     )
 
 
@@ -107,7 +122,7 @@ def article_list_statement(
     source_id: int | None = None,
     disabled_source_ids: list[int] | None = None,
 ) -> Select[tuple[Article]]:
-    stmt = select(Article).options(*public_article_read_options())
+    stmt = select(Article).options(*public_article_feed_list_options())
     filters = _article_filters(source_id, disabled_source_ids or [])
     if filters:
         stmt = stmt.where(*filters)

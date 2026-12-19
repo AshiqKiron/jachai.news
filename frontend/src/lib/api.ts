@@ -13,6 +13,9 @@ export type Article = {
   id: number;
   source_id: number;
   cluster_id: number | null;
+  cluster_slug?: string | null;
+  cluster_category?: string | null;
+  cluster_category_bn?: string | null;
   title: string;
   url: string;
   excerpt: string | null;

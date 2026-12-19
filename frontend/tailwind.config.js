@@ -19,6 +19,16 @@ module.exports = {
       fontFamily: {
         display: ["Helvetica", "Arial", "sans-serif"],
         sans: ["Helvetica", "Arial", "sans-serif"],
+        ui: [
+          "system-ui",
+          "-apple-system",
+          "BlinkMacSystemFont",
+          "Segoe UI",
+          "Helvetica",
+          "Arial",
+          "var(--font-bengali)",
+          "sans-serif",
+        ],
         bengali: ["var(--font-bengali)", "Helvetica", "Arial", "sans-serif"],
         "bengali-serif": [
           "var(--font-bengali-serif)",

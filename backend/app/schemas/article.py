@@ -34,6 +34,21 @@ class ArticleRead(ArticleBase):
     cluster_id: int | None = None
 
 
+class ArticleFeedRead(ArticleRead):
+    """Latest-article feed rows — joined source and cluster metadata for coverage bars."""
+
+    source_name: str | None = None
+    bias_score: float | None = None
+    cluster_slug: str | None = None
+    cluster_category: str | None = None
+    cluster_category_bn: str | None = None
+
+
 class ArticleListResponse(BaseModel):
     items: list[ArticleRead]
+    total: int
+
+
+class ArticleFeedListResponse(BaseModel):
+    items: list[ArticleFeedRead]
     total: int

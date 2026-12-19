@@ -276,6 +276,7 @@ pre {
 }
 
 .site-utility-bar {
+  @apply font-ui text-xs leading-normal antialiased sm:text-sm;
   background-color: rgb(var(--color-utility-bar));
   color: rgb(var(--color-utility-bar-fg));
   border-bottom: 1px solid rgb(var(--color-accent) / 0.12);
